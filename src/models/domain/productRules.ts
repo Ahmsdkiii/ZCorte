@@ -7,7 +7,10 @@ import {
   ProductColorId,
   ProductColorVariant,
   ProductSize,
+  ProductSortOption,
 } from "../types/product";
+
+export type { ProductSortOption };
 
 export const COLLECTION_LABELS: Record<ProductCollection, string> = {
   tactix: "TACTIX — Utility & Readiness",
@@ -35,8 +38,6 @@ export const PRICE_RANGE_PRESETS: readonly PriceRangePreset[] = [
   { id: "1m-1.5m", label: "IDR 1M – 1.5M", minPrice: 1000000, maxPrice: 1500000 },
   { id: "above-1.5m", label: "> IDR 1.5M", minPrice: 1500000, maxPrice: Infinity },
 ];
-
-export type ProductSortOption = "featured" | "price-asc" | "price-desc" | "name-asc";
 
 export interface ProductFilterCriteria {
   collection?: ProductCollection | "all";
@@ -191,6 +192,18 @@ export function getStockStatus(stock: number): StockStatus {
   if (stock <= 0) return "out_of_stock";
   if (stock <= 3) return "low_stock";
   return "in_stock";
+}
+
+export function getSelectedVariantId(
+  product: Product,
+  colorId?: ProductColorId,
+  size?: ProductSize | null
+): string | null {
+  const color = getProductColor(product, colorId);
+  if (isOneSize(product) || size === null || size === undefined) {
+    return color.variantIdOneSize ?? null;
+  }
+  return color.variantIdBySize?.[size] ?? null;
 }
 
 export function buildCartItemId(

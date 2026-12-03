@@ -9,6 +9,8 @@ import {
 } from "../types/product";
 import { StoryStep } from "../types/story";
 
+export { mapDbProductToDomain, normalizeColorId } from "./dbProduct.mapper";
+
 export interface ProductColorVariantDto {
   id: ProductColorId;
   name: string;
@@ -16,16 +18,15 @@ export interface ProductColorVariantDto {
   hex?: string;
   front_image?: string;
   back_image?: string;
-  images?: {
-    front: string;
-    back: string;
-  };
+  images?: { front: string; back: string };
   unavailable_sizes?: ProductSize[];
   unavailableSizes?: ProductSize[];
   stock_by_size?: Partial<Record<ProductSize, number>>;
   stockBySize?: Partial<Record<ProductSize, number>>;
   stock_one_size?: number;
   stockOneSize?: number;
+  variantIdBySize?: Partial<Record<ProductSize, string>>;
+  variantIdOneSize?: string;
 }
 
 export interface ProductDto {
@@ -72,6 +73,8 @@ export function mapProductColorDtoToDomain(dto: ProductColorVariantDto): Product
     unavailableSizes: dto.unavailableSizes ?? dto.unavailable_sizes,
     stockBySize: dto.stockBySize ?? dto.stock_by_size,
     stockOneSize: dto.stockOneSize ?? dto.stock_one_size,
+    variantIdBySize: dto.variantIdBySize,
+    variantIdOneSize: dto.variantIdOneSize,
   };
 }
 
@@ -88,7 +91,7 @@ export function mapProductDtoToDomain(dto: ProductDto): Product {
     sizes: dto.sizes,
     colors: dto.colors.map(mapProductColorDtoToDomain),
     contextImages: dto.contextImages ?? dto.context_images ?? [],
-    isConcept: dto.isConcept ?? dto.is_concept ?? false,
+    isConcept: false,
     specifications: dto.specifications,
     relatedProductSlugs: dto.relatedProductSlugs ?? dto.related_product_slugs ?? [],
   };

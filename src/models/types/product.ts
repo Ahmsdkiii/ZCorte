@@ -13,7 +13,9 @@ export type ProductSize = "S" | "M" | "L" | "XL";
 
 export const ALL_SIZES: readonly ProductSize[] = ["S", "M", "L", "XL"];
 
-export type ProductColorId = "graphite" | "olive";
+export type ProductColorId = string;
+
+export type ProductSortOption = "featured" | "price-asc" | "price-desc" | "name-asc";
 
 export interface ProductColorVariant {
   id: ProductColorId;
@@ -26,6 +28,8 @@ export interface ProductColorVariant {
   unavailableSizes?: ProductSize[];
   stockBySize?: Partial<Record<ProductSize, number>>;
   stockOneSize?: number;
+  variantIdBySize?: Partial<Record<ProductSize, string>>;
+  variantIdOneSize?: string;
 }
 
 export interface ProductSpecification {
@@ -50,4 +54,84 @@ export interface Product {
   isConcept: boolean;
   specifications: ProductSpecification;
   relatedProductSlugs: string[];
+}
+
+export interface ProductCatalogResult {
+  items: Product[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface CatalogCollectionOption {
+  slug: string;
+  name: string;
+  accentColor: string;
+}
+
+export interface CatalogCategoryOption {
+  slug: string;
+  name: string;
+}
+
+export interface CatalogColorOption {
+  id: ProductColorId;
+  name: string;
+  swatch: string;
+}
+
+export interface CatalogFilterOptions {
+  collections: CatalogCollectionOption[];
+  categories: CatalogCategoryOption[];
+  sizes: ProductSize[];
+  colors: CatalogColorOption[];
+  minPrice: number | null;
+  maxPrice: number | null;
+}
+
+export type DbProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+export type DbProductFit = "SLIM" | "REGULAR" | "RELAXED";
+export type DbProductImageView = "FRONT" | "BACK" | "CONTEXT";
+
+export interface DbProductImageRecord {
+  url: string;
+  view: DbProductImageView;
+  sortOrder: number;
+}
+
+export interface DbProductVariantRecord {
+  id: string;
+  size: string | null;
+  stock: number;
+}
+
+export interface DbProductColorRecord {
+  id: string;
+  name: string;
+  swatchHex: string;
+  images: DbProductImageRecord[];
+  variants: DbProductVariantRecord[];
+}
+
+export interface DbProductRelationRecord {
+  sortOrder: number;
+  targetProduct: { slug: string; status: DbProductStatus };
+}
+
+export interface DbProductRecord {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  description: string;
+  featured: boolean;
+  fit: DbProductFit;
+  material: string;
+  specifications: unknown;
+  collection: { slug: string };
+  category: { slug: string };
+  colors: DbProductColorRecord[];
+  relationsFrom?: DbProductRelationRecord[];
 }
