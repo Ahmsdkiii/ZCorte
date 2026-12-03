@@ -17,6 +17,7 @@ export interface ProductInfoSectionProps {
   oneSize: boolean;
   quantity: number;
   currentStock: number;
+  selectedVariantId: string | null;
   stockStatus: StockStatus;
   isAddToCartDisabled: boolean;
   errorMessage: string | null;
@@ -35,6 +36,7 @@ export function ProductInfoSection({
   oneSize,
   quantity,
   currentStock,
+  selectedVariantId,
   stockStatus,
   isAddToCartDisabled,
   errorMessage,
@@ -148,6 +150,7 @@ export function ProductInfoSection({
           type="button"
           onClick={onAddToBag}
           disabled={isAddToCartDisabled}
+          data-variant-id={selectedVariantId ?? undefined}
           className={cn(
             "flex min-h-12 w-full cursor-pointer items-center justify-center px-6 py-4 text-xs font-semibold tracking-[0.08em] uppercase transition-colors",
             isAddToCartDisabled

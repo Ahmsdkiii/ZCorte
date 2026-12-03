@@ -3,29 +3,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductDetailView } from "@/components/organisms/ProductDetailView";
 import { ProductGridClient } from "@/components/organisms/ProductGridClient";
-import {
-  getProductBySlug,
-  getRelatedProducts,
-  getProducts,
-} from "@/models/services/productService";
+import { productService } from "@/server/services/product.service";
+import { isAppError } from "@/server/lib/errors";
 import { getProductColor } from "@/models/domain/productRules";
 import { generateProductSchema, generateBreadcrumbSchema } from "@/lib/jsonLd";
 import { buildPageMetadata } from "@/lib/metadata";
+
+export const dynamic = "force-dynamic";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  const products = await getProducts();
-  return products.map((p) => ({
-    slug: p.slug,
-  }));
+async function getPublishedProductOrNull(slug: string) {
+  try {
+    return await productService.getProductBySlug(slug);
+  } catch (error) {
+    if (isAppError(error) && error.code === "NOT_FOUND") {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getPublishedProductOrNull(slug);
 
   if (!product) {
     return {
@@ -44,13 +47,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getPublishedProductOrNull(slug);
 
   if (!product) {
     notFound();
   }
 
-  const relatedProducts = await getRelatedProducts(slug);
+  const relatedProducts = await productService.getRelatedProducts(product);
 
   const productJsonLd = generateProductSchema(product);
   const breadcrumbJsonLd = generateBreadcrumbSchema([

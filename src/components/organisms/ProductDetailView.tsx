@@ -29,6 +29,7 @@ export function ProductDetailView({ product }: { product: Product }) {
     errorMessage,
     galleryImages,
     currentStock,
+    selectedVariantId,
     stockStatus,
     isAddToCartDisabled,
     handleSelectColor,
@@ -89,6 +90,7 @@ export function ProductDetailView({ product }: { product: Product }) {
             oneSize={oneSize}
             quantity={quantity}
             currentStock={currentStock}
+            selectedVariantId={selectedVariantId}
             stockStatus={stockStatus}
             isAddToCartDisabled={isAddToCartDisabled}
             errorMessage={errorMessage}

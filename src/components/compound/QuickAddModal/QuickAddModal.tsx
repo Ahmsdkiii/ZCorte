@@ -15,6 +15,7 @@ export interface QuickAddModalProps {
   isOpen: boolean;
   selectedSize: ProductSize | null;
   currentStock: number;
+  selectedVariantId?: string | null;
   stockStatus: StockStatus;
   onSelectColor: (colorId: ProductColorId) => void;
   onSelectSize: (size: ProductSize) => void;
@@ -28,6 +29,7 @@ export function QuickAddModal({
   isOpen,
   selectedSize,
   currentStock,
+  selectedVariantId,
   stockStatus,
   onSelectColor,
   onSelectSize,
@@ -148,6 +150,7 @@ export function QuickAddModal({
         type="button"
         disabled={!selectedSize || currentStock <= 0}
         onClick={onConfirm}
+        data-variant-id={selectedVariantId ?? undefined}
         className={cn(
           "flex min-h-[54px] w-full items-center justify-center px-[22px] py-[18px] text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors cursor-pointer",
           !selectedSize || currentStock <= 0
