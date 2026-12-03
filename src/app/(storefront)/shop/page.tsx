@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShopBrowser } from "@/components/organisms/ShopBrowser";
-import { getProducts } from "@/models/services/productService";
-import { buildPageMetadata } from "@/lib/metadata";
+import { ShopProductGridSkeleton } from "@/components/organisms/ShopCatalogSkeleton";
 import { generateBreadcrumbSchema } from "@/lib/jsonLd";
+import { buildPageMetadata } from "@/lib/metadata";
+import { productService } from "@/server/services/product.service";
+import { parseCatalogUrlParams } from "@/validators/product.schema";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Shop the ZCorté Collection",
@@ -12,8 +16,16 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/shop",
 });
 
-export default async function ShopPage() {
-  const products = await getProducts();
+interface ShopPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function ShopPage({ searchParams }: ShopPageProps) {
+  const query = parseCatalogUrlParams(await searchParams);
+  const [initialCatalog, filterOptions] = await Promise.all([
+    productService.queryCatalogProducts(query),
+    productService.getCatalogFilterOptions(),
+  ]);
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },
     { name: "Shop", url: "/shop" },
@@ -48,10 +60,8 @@ export default async function ShopPage() {
       </section>
 
       <div className="px-gutter pt-8 md:pt-12">
-        <Suspense
-          fallback={<div className="min-h-[40vh] border-t border-line" aria-hidden="true" />}
-        >
-          <ShopBrowser initialProducts={products} />
+        <Suspense fallback={<ShopProductGridSkeleton />}>
+          <ShopBrowser initialCatalog={initialCatalog} filterOptions={filterOptions} />
         </Suspense>
       </div>
     </main>

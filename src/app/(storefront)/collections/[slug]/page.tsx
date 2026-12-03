@@ -7,10 +7,12 @@ import {
   mockApextiveStorySteps,
   mockOutdoorStorySteps,
 } from "@/models/data/stories.mock";
-import { getProducts } from "@/models/services/productService";
+import { productService } from "@/server/services/product.service";
 import { buildPageMetadata } from "@/lib/metadata";
 import { generateBreadcrumbSchema } from "@/lib/jsonLd";
 import type { ProductCollection } from "@/models/types/product";
+
+export const dynamic = "force-dynamic";
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;
@@ -63,7 +65,10 @@ export default async function DynamicCollectionPage({ params }: CollectionPagePr
 
   const collection = mockCollections[slug as keyof typeof mockCollections];
   const storySteps = getStoryStepsForSlug(slug);
-  const products = await getProducts({ collection: slug as ProductCollection });
+  const { items: products } = await productService.queryCatalogProducts({
+    collection: slug,
+    pageSize: 48,
+  });
 
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },
