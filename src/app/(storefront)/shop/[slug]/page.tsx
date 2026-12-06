@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductDetailView } from "@/components/organisms/ProductDetailView";
-import { ProductGridClient } from "@/components/organisms/ProductGridClient";
+import { CompleteTheLookSection } from "@/components/organisms/ProductDetailView/CompleteTheLookSection";
+import { outfitService } from "@/server/services/outfit.service";
 import { productService } from "@/server/services/product.service";
 import { isAppError } from "@/server/lib/errors";
 import { getProductColor } from "@/models/domain/productRules";
@@ -53,7 +53,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const relatedProducts = await productService.getRelatedProducts(product);
+  const outfitSuggestions = await outfitService.suggestForProduct(product);
 
   const productJsonLd = generateProductSchema(product);
   const breadcrumbJsonLd = generateBreadcrumbSchema([
@@ -83,32 +83,10 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       >
         <ProductDetailView product={product} />
 
-        {relatedProducts.length > 0 && (
-          <section
-            data-collection={product.collection}
-            className="mt-24 border-t border-line pt-[76px] md:mt-36 md:pt-[110px]"
-          >
-            <div className="mb-7 flex items-center justify-between gap-5 md:mb-[38px]">
-              <p className="eyebrow text-[8px] md:text-[10px]">ZCORTÉ / COMPLETE THE LOOK</p>
-              <Link
-                href={`/shop?collection=${product.collection}`}
-                className="py-2 text-[10px] tracking-[0.08em] underline underline-offset-[5px] hover:text-muted transition-colors"
-              >
-                EXPLORE {product.collection.toUpperCase()} ↗
-              </Link>
-            </div>
-            <h2 className="mb-5 text-[clamp(38px,5.5vw,88px)]">
-              EQUIP YOUR
-              <br />
-              <span className="text-muted">NEXT MOVE.</span>
-            </h2>
-            <p className="mb-[35px] text-[11px] leading-[1.7] tracking-[0.015em] text-muted">
-              Designed in Bandung, West Java &middot; High-spec technical textiles &middot;
-              Small-batch craft
-            </p>
-            <ProductGridClient products={relatedProducts} />
-          </section>
-        )}
+        <CompleteTheLookSection
+          baseCollection={product.collection}
+          suggestions={outfitSuggestions}
+        />
       </main>
     </>
   );
