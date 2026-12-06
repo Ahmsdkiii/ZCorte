@@ -5,6 +5,7 @@ import type { FC } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Bot,
   LayoutDashboard,
   LogOut,
   Package,
@@ -156,33 +157,30 @@ export const AdminSidebar: FC<AdminSidebarProps> = ({
 
           <div>
             <p className="mb-3 px-2 text-[9px] font-semibold tracking-[0.18em] uppercase text-cinematic-muted/60">
-              Storefront
+              Storefront &amp; Tools
             </p>
             <ul className="space-y-1">
-              <li>
-                <Link
-                  href="/"
-                  className="flex items-center justify-between border border-transparent px-3 py-2 text-xs text-cinematic-muted transition-colors hover:bg-cinematic-raised/50 hover:text-cinematic-text"
-                >
-                  <span className="flex items-center gap-3">
-                    <Store size={15} className="text-cinematic-muted/80" />
-                    <span>Live Storefront</span>
-                  </span>
-                  <ArrowUpRight size={13} className="text-cinematic-muted/60" />
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop"
-                  className="flex items-center justify-between border border-transparent px-3 py-2 text-xs text-cinematic-muted transition-colors hover:bg-cinematic-raised/50 hover:text-cinematic-text"
-                >
-                  <span className="flex items-center gap-3">
-                    <Package size={15} className="text-cinematic-muted/80" />
-                    <span>Public Catalog</span>
-                  </span>
-                  <ArrowUpRight size={13} className="text-cinematic-muted/60" />
-                </Link>
-              </li>
+              {[
+                { href: "/admin/telegram", label: "Telegram Simulator", icon: Bot },
+                { href: "/", label: "Live Storefront", icon: Store },
+                { href: "/shop", label: "Public Catalog", icon: Package },
+              ].map((link) => {
+                const LinkIcon = link.icon;
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="flex items-center justify-between border border-transparent px-3 py-2 text-xs text-cinematic-muted transition-colors hover:bg-cinematic-raised/50 hover:text-cinematic-text"
+                    >
+                      <span className="flex items-center gap-3">
+                        <LinkIcon size={15} className="text-cinematic-muted/80" />
+                        <span>{link.label}</span>
+                      </span>
+                      <ArrowUpRight size={13} className="text-cinematic-muted/60" />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>
