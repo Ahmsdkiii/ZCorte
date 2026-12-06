@@ -6,6 +6,7 @@ import { useCart } from "@/components/providers/CartProvider";
 import {
   getAvailableSizes,
   getProductStock,
+  getSelectedVariantId,
   isOneSize,
   StockStatus,
   getStockStatus,
@@ -60,6 +61,15 @@ export function useQuickAddViewModel() {
     );
   }, [selectedProduct, selectedColorId, selectedSize]);
 
+  const selectedVariantId = useMemo(() => {
+    if (!selectedProduct) return null;
+    return getSelectedVariantId(
+      selectedProduct,
+      selectedColorId,
+      isOneSize(selectedProduct) ? null : selectedSize
+    );
+  }, [selectedProduct, selectedColorId, selectedSize]);
+
   const stockStatus: StockStatus = useMemo(() => {
     return getStockStatus(currentStock);
   }, [currentStock]);
@@ -83,6 +93,7 @@ export function useQuickAddViewModel() {
     selectedSize,
     isOpen,
     currentStock,
+    selectedVariantId,
     stockStatus,
     setSelectedSize,
     handleSelectColor,

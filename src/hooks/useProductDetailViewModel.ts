@@ -8,6 +8,7 @@ import {
   getGalleryImages,
   getProductColor,
   getProductStock,
+  getSelectedVariantId,
   getStockStatus,
   isOneSize,
   StockStatus,
@@ -31,6 +32,11 @@ export function useProductDetailViewModel(product: Product) {
 
   const currentStock = useMemo(
     () => getProductStock(product, selectedColorId, oneSize ? null : selectedSize),
+    [product, selectedColorId, oneSize, selectedSize]
+  );
+
+  const selectedVariantId = useMemo(
+    () => getSelectedVariantId(product, selectedColorId, oneSize ? null : selectedSize),
     [product, selectedColorId, oneSize, selectedSize]
   );
 
@@ -125,6 +131,7 @@ export function useProductDetailViewModel(product: Product) {
     errorMessage,
     galleryImages,
     currentStock,
+    selectedVariantId,
     stockStatus,
     isAddToCartDisabled,
     handleSelectColor,
