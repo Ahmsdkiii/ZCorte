@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Product, ProductColorId } from "@/models/types/product";
 import { ProductCardViewModel, useProductCardViewModel } from "@/hooks/useProductCardViewModel";
+import { WishlistButton } from "@/components/atoms/WishlistButton";
 import { COLLECTION_LABELS } from "@/lib/product";
 import { formatIDR, cn } from "@/lib/utils";
 
@@ -91,6 +92,7 @@ export function ProductCardImage({
         <span className="border-l-2 border-l-[var(--accent)] bg-surface-raised/90 px-2 py-1 text-[8px] font-medium tracking-[0.14em] text-ink uppercase backdrop-blur-xs">
           {COLLECTION_LABELS[product.collection]}
         </span>
+        <WishlistButton productId={product.id} productName={product.name} variant="card" />
       </div>
     </>
   );
