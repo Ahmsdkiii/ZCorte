@@ -36,8 +36,8 @@ describe("orderPeriod", () => {
 
 describe("formatOrderNumber", () => {
   it("pads the sequence and allows a configured prefix", () => {
-    expect(formatOrderNumber(undefined, "2612", 7)).toBe("ZCT-2612-0007");
-    expect(formatOrderNumber("SHOP", "2612", 12_345)).toBe("SHOP-2612-12345");
+    expect(formatOrderNumber("2612", 7)).toBe("ZCT-2612-0007");
+    expect(formatOrderNumber("2612", 12_345, "SHOP")).toBe("SHOP-2612-12345");
   });
 });
 

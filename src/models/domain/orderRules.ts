@@ -66,9 +66,9 @@ export function orderPeriod(date: Date): string {
 }
 
 export function formatOrderNumber(
-  prefix = ORDER_NUMBER_PREFIX,
   period: string,
-  seq: number
+  seq: number,
+  prefix = ORDER_NUMBER_PREFIX
 ): string {
   if (!prefix.trim()) {
     throw new RangeError("Order number prefix must not be empty.");
