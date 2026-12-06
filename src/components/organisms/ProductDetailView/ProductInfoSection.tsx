@@ -1,10 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { Ruler } from "lucide-react";
 import { Product, ProductColorId, ProductColorVariant, ProductSize } from "@/models/types/product";
+import { WishlistButton } from "@/components/atoms/WishlistButton";
 import { ColorSelector } from "@/components/molecules/ColorSelector";
 import { SizeSelector } from "@/components/molecules/SizeSelector";
 import { QuantitySelector } from "@/components/molecules/QuantitySelector";
+import { SmartSizeModal } from "@/components/organisms/ProductDetailView/SmartSizeModal";
 import { StockStatus } from "@/models/domain/productRules";
 import { formatIDR, cn } from "@/lib/utils";
 
@@ -45,6 +48,8 @@ export function ProductInfoSection({
   onChangeQuantity,
   onAddToBag,
 }: ProductInfoSectionProps) {
+  const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+
   return (
     <div className="flex flex-col">
       {/* Title & Price Header */}
@@ -96,13 +101,23 @@ export function ProductInfoSection({
       </div>
 
       {/* Size Selector */}
-      {!oneSize && (
-        <div className="border-b border-line py-6">
-          <div className="flex items-center justify-between">
-            <span className="eyebrow text-muted">
-              SIZE {selectedSize ? `/ ${selectedSize}` : "— SELECT SIZE"}
-            </span>
-          </div>
+      <div className="border-b border-line py-6">
+        <div className="flex items-center justify-between gap-2">
+          <span className="eyebrow text-muted">
+            {oneSize
+              ? "SIZE / ONE SIZE"
+              : `SIZE ${selectedSize ? `/ ${selectedSize}` : "— SELECT SIZE"}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsSizeGuideOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] font-semibold tracking-[0.12em] text-ink uppercase underline underline-offset-4 transition-colors hover:text-muted"
+          >
+            <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+            Find My Size
+          </button>
+        </div>
+        {!oneSize && (
           <div className="mt-3">
             <SizeSelector
               availableSizes={availableSizes}
@@ -112,8 +127,8 @@ export function ProductInfoSection({
               className="my-0 mb-0"
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Quantity Selector */}
       <div className="border-b border-line py-6">
@@ -144,8 +159,8 @@ export function ProductInfoSection({
         </p>
       )}
 
-      {/* Add To Bag Action */}
-      <div className="mt-6">
+      {/* Add To Bag & Wishlist Actions */}
+      <div className="mt-6 flex flex-col gap-3">
         <button
           type="button"
           onClick={onAddToBag}
@@ -162,7 +177,24 @@ export function ProductInfoSection({
             ? "OUT OF STOCK"
             : `ADD TO BAG • ${formatIDR(product.price * quantity)}`}
         </button>
+
+        <WishlistButton
+          productId={product.id}
+          productName={product.name}
+          variant="pdp"
+          className="w-full"
+        />
       </div>
+
+      <SmartSizeModal
+        isOpen={isSizeGuideOpen}
+        onClose={() => setIsSizeGuideOpen(false)}
+        productName={product.name}
+        availableSizes={availableSizes}
+        stockBySize={activeColor.stockBySize}
+        oneSize={oneSize}
+        onApplySize={onSelectSize}
+      />
     </div>
   );
 }
