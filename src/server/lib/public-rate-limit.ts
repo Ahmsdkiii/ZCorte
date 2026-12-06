@@ -6,10 +6,11 @@ import { headers } from "next/headers";
 import { prisma } from "@/server/db/prisma";
 import { AppError } from "@/server/lib/errors";
 
-export type PublicRateLimitScope = "product-search";
+export type PublicRateLimitScope = "product-search" | "ai-assistant-chat";
 
 const PUBLIC_RATE_LIMITS: Record<PublicRateLimitScope, { limit: number; windowMs: number }> = {
   "product-search": { limit: 30, windowMs: 60 * 1000 },
+  "ai-assistant-chat": { limit: 20, windowMs: 60 * 60 * 1000 },
 };
 
 function buildPublicRateLimitKey(scope: PublicRateLimitScope, ip: string): string {
