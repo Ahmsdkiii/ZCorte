@@ -18,6 +18,7 @@ import {
   type OrderResultRecord,
 } from "@/server/repositories/order.repository";
 import { inventoryService } from "@/server/services/inventory.service";
+import { orderLifecycleService } from "@/server/services/order-lifecycle.service";
 import { placeOrderInputSchema, type PlaceOrderInput } from "@/validators/checkout.schema";
 
 const MAX_PENDING_ORDERS = 3;
@@ -214,9 +215,12 @@ async function createOrderInTransaction(
 }
 
 export const orderService = {
+  ...orderLifecycleService,
+
   async placeOrder(rawInput: unknown): Promise<PlaceOrderResult> {
     const { userId } = await requireUser();
     const input = parseInput(rawInput);
+    await orderLifecycleService.expireDueOrders(new Date(), { userId });
     const existing = await orderRepository.findByIdempotencyKey(userId, input.idempotencyKey);
     if (existing) return toPlaceOrderResult(existing);
 

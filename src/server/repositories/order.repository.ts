@@ -49,6 +49,11 @@ export interface CreatePendingOrderInput {
   items: OrderItemSnapshotInput[];
 }
 
+export interface OrderInventoryItem {
+  variantId: string;
+  quantity: number;
+}
+
 function toOrderItemCreateInput(
   item: OrderItemSnapshotInput
 ): Prisma.OrderItemCreateWithoutOrderInput {
@@ -138,6 +143,83 @@ export const orderRepository = {
       },
       select: ORDER_RESULT_SELECT,
     });
+  },
+
+  async findUserOrder(orderNumber: string, userId: string, tx: TransactionClient) {
+    return tx.order.findFirst({
+      where: { orderNumber, userId },
+      select: { id: true, orderNumber: true, status: true },
+    });
+  },
+
+  async findDueOrders(now: Date, userId?: string, limit = 100) {
+    return prisma.order.findMany({
+      where: {
+        status: OrderStatus.PENDING_PAYMENT,
+        expiresAt: { lt: now },
+        ...(userId !== undefined ? { userId } : {}),
+      },
+      orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
+      take: limit,
+      select: { id: true },
+    });
+  },
+
+  async findOrderInventoryItems(orderId: string, tx: TransactionClient) {
+    return tx.orderItem.findMany({
+      where: { orderId },
+      select: { variantId: true, quantity: true },
+    });
+  },
+
+  async findOrderNumberById(orderId: string, tx: TransactionClient) {
+    return tx.order.findUnique({
+      where: { id: orderId },
+      select: { orderNumber: true },
+    });
+  },
+
+  async cancelPendingOrder(orderId: string, userId: string, reason: string, tx: TransactionClient) {
+    return tx.order.updateMany({
+      where: { id: orderId, userId, status: OrderStatus.PENDING_PAYMENT },
+      data: { status: OrderStatus.CANCELLED, cancelReason: reason },
+    });
+  },
+
+  async expirePendingOrder(orderId: string, now: Date, tx: TransactionClient) {
+    return tx.order.updateMany({
+      where: {
+        id: orderId,
+        status: OrderStatus.PENDING_PAYMENT,
+        expiresAt: { lt: now },
+      },
+      data: { status: OrderStatus.EXPIRED },
+    });
+  },
+
+  async updatePendingPayments(
+    orderId: string,
+    status: "FAILED" | "EXPIRED",
+    tx: TransactionClient
+  ) {
+    return tx.payment.updateMany({
+      where: { orderId, status: PaymentStatus.PENDING },
+      data: { status },
+    });
+  },
+
+  async createStatusHistory(
+    input: {
+      orderId: string;
+      fromStatus: OrderStatus;
+      toStatus: OrderStatus;
+      actorUserId: string | null;
+      actorType: OrderActorType;
+      reason: string;
+    },
+    tx: TransactionClient
+  ) {
+    return tx.orderStatusHistory.create({ data: input });
   },
 };
 
