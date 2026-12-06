@@ -157,4 +157,10 @@ export const cartRepository = {
       select: { id: true, cartId: true, variantId: true },
     });
   },
+
+  async clearItemsByUserId(userId: string, tx: DbClient) {
+    return tx.cartItem.deleteMany({
+      where: { cart: { userId } },
+    });
+  },
 };
