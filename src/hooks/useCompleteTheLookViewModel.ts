@@ -112,4 +112,3 @@ export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggesti
     totalBundlePrice,
   };
 }
-

@@ -14,4 +14,3 @@ export const outfitService = {
     return buildSmartOutfit(baseProduct, catalog.items, 3);
   },
 };
-
