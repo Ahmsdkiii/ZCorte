@@ -11,6 +11,7 @@ export const NAV_ITEMS = [
   { num: "02", label: "TACTIX", href: "/collections/tactix", collection: "tactix" },
   { num: "03", label: "APEXTIVE", href: "/collections/apextive", collection: "apextive" },
   { num: "04", label: "OUTDOOR", href: "/collections/outdoor", collection: "outdoor" },
+  { num: "05", label: "ABOUT", href: "/about" },
 ] as const;
 
 export const FOOTER_NAV_ITEMS = [
@@ -18,4 +19,5 @@ export const FOOTER_NAV_ITEMS = [
   { label: "TACTIX", href: "/collections/tactix" },
   { label: "APEXTIVE", href: "/collections/apextive" },
   { label: "OUTDOOR", href: "/collections/outdoor" },
+  { label: "ABOUT CRAFT", href: "/about" },
 ] as const;
