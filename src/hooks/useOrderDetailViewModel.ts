@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { cancelMyOrderAction, simulateOrderPaymentAction } from "@/actions/order-mutation.actions";
+import { cancelMyOrderAction } from "@/actions/order.actions";
+import { simulateOrderPaymentAction } from "@/actions/order-mutation.actions";
 import { notify } from "@/lib/notify";
 
 export function useOrderDetailViewModel(orderNumber: string) {
@@ -39,14 +40,14 @@ export function useOrderDetailViewModel(orderNumber: string) {
         reason: finalReason,
       });
 
-      if (result.success) {
-        const msg = result.message || "Order cancelled successfully.";
+      if (result.ok) {
+        const msg = "Order cancelled successfully.";
         setMessage(msg);
         notify.success("Order Cancelled", msg);
         setIsCancelOpen(false);
         router.refresh();
       } else {
-        const msg = result.error || "Failed to cancel order.";
+        const msg = result.message || "Failed to cancel order.";
         setError(msg);
         notify.error("Cancellation Failed", msg);
       }
