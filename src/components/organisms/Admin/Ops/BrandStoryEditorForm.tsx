@@ -123,4 +123,3 @@ export const BrandStoryEditorForm: FC<BrandStoryEditorFormProps> = ({
     </form>
   );
 };
-

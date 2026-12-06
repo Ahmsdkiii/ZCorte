@@ -105,4 +105,3 @@ export const InventoryAdjustPanel: FC<InventoryAdjustPanelProps> = ({
     </section>
   );
 };
-
