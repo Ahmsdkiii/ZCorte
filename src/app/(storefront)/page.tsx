@@ -8,6 +8,7 @@ import { HomeCollectionsSection } from "@/components/organisms/HomeCollectionsSe
 import { HomeHeroSection } from "@/components/organisms/HomeHeroSection";
 import { ProductGridClient } from "@/components/organisms/ProductGridClient";
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/jsonLd";
+import { getBrandStoryDataAction } from "@/actions/brand-story.actions";
 import { productService } from "@/server/services/product.service";
 import { getStorySteps } from "@/models/services/storyService";
 
@@ -17,9 +18,10 @@ const ACTION_LINK =
   "group inline-flex min-h-12 items-center justify-between gap-[18px] md:gap-[25px] border-b border-control py-3.5 text-[9px] md:text-[10px] font-semibold tracking-[0.07em] transition-colors";
 
 export default async function HomePage() {
-  const [products, storySteps] = await Promise.all([
+  const [products, storySteps, brandStoryResult] = await Promise.all([
     productService.getFeaturedProducts(),
     getStorySteps(),
+    getBrandStoryDataAction(),
   ]);
   const structuredData = [generateOrganizationSchema(), generateWebsiteSchema()];
 
@@ -31,7 +33,7 @@ export default async function HomePage() {
       />
       <main id="main" className="w-full flex-1">
         <HomeHeroSection />
-        <HomeBrandStorySection />
+        <HomeBrandStorySection brandStory={brandStoryResult.data} />
         <CinemaStoryPinned steps={storySteps} />
         <HomeCollectionsSection />
 
