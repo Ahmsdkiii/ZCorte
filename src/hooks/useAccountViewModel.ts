@@ -9,6 +9,7 @@ import {
   setDefaultAddressAction,
   deleteAddressAction,
 } from "@/actions/address.actions";
+import { notify } from "@/lib/notify";
 
 export type AccountTab = "profile" | "addresses" | "orders";
 
@@ -44,10 +45,14 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
     startTransition(async () => {
       const result = await updateProfileAction(formData);
       if (result.success) {
-        setProfileMessage(result.message || "Profile updated.");
+        const msg = result.message || "Profile updated.";
+        setProfileMessage(msg);
+        notify.success("Profile Saved", msg);
         router.refresh();
       } else {
-        setProfileError(result.error || "Failed to update profile.");
+        const msg = result.error || "Failed to update profile.";
+        setProfileError(msg);
+        notify.error("Update Failed", msg);
       }
     });
   };
@@ -68,11 +73,15 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
     startTransition(async () => {
       const result = await createAddressAction(data);
       if (result.success) {
-        setAddressMessage(result.message || "Address created.");
+        const msg = result.message || "Address created.";
+        setAddressMessage(msg);
+        notify.success("Address Saved", msg);
         setIsAddingAddress(false);
         router.refresh();
       } else {
-        setAddressError(result.error || "Failed to add address.");
+        const msg = result.error || "Failed to add address.";
+        setAddressError(msg);
+        notify.error("Address Error", msg);
       }
     });
   };
@@ -84,23 +93,41 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
     startTransition(async () => {
       const result = await setDefaultAddressAction(addressId);
       if (result.success) {
+        notify.success(
+          "Default Address Updated",
+          "Your primary delivery address has been updated."
+        );
         router.refresh();
       } else {
-        setAddressError(result.error || "Failed to set default.");
+        const msg = result.error || "Failed to set default.";
+        setAddressError(msg);
+        notify.error("Update Failed", msg);
       }
     });
   };
 
   const handleDeleteAddress = async (addressId: string) => {
+    const confirmed = await notify.confirm({
+      title: "Remove Saved Address",
+      text: "This delivery address will be permanently removed from your account.",
+      confirmText: "REMOVE ADDRESS",
+      cancelText: "KEEP",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setAddressMessage(null);
     setAddressError(null);
 
     startTransition(async () => {
       const result = await deleteAddressAction(addressId);
       if (result.success) {
+        notify.success("Address Removed", "Delivery address has been deleted.");
         router.refresh();
       } else {
-        setAddressError(result.error || "Failed to remove address.");
+        const msg = result.error || "Failed to remove address.";
+        setAddressError(msg);
+        notify.error("Remove Failed", msg);
       }
     });
   };

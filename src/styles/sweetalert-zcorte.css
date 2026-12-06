@@ -1,0 +1,162 @@
+/* ZCorté Editorial SweetAlert2 Theme — aligned with landing page design tokens */
+
+.zcorte-swal-backdrop {
+  background: rgba(10, 11, 11, 0.56) !important;
+  backdrop-filter: blur(2px);
+}
+
+.zcorte-swal-popup {
+  border-radius: 0 !important;
+  border: 1px solid var(--line) !important;
+  background: var(--surface-raised) !important;
+  color: var(--ink) !important;
+  font-family: var(--font-body) !important;
+  box-shadow: 0 24px 60px rgba(10, 11, 11, 0.16) !important;
+  padding: 1.5rem !important;
+}
+
+.zcorte-swal-toast {
+  border-radius: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-left-width: 3px !important;
+  background: var(--surface-raised) !important;
+  color: var(--ink) !important;
+  font-family: var(--font-body) !important;
+  box-shadow: 0 14px 36px rgba(10, 11, 11, 0.12) !important;
+  padding: 0.875rem 1rem !important;
+}
+
+.zcorte-swal-toast-success {
+  border-left-color: var(--color-status-success) !important;
+}
+
+.zcorte-swal-toast-error {
+  border-left-color: var(--color-status-error) !important;
+}
+
+.zcorte-swal-toast-warning {
+  border-left-color: var(--color-status-warning) !important;
+}
+
+.zcorte-swal-toast-info {
+  border-left-color: var(--ink) !important;
+}
+
+.zcorte-swal-title {
+  font-family: var(--font-display) !important;
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  color: var(--ink) !important;
+  line-height: 1.35 !important;
+}
+
+.zcorte-swal-toast .zcorte-swal-title {
+  font-size: 0.72rem !important;
+  letter-spacing: 0.12em !important;
+}
+
+.zcorte-swal-html {
+  font-family: var(--font-body) !important;
+  font-size: 0.78rem !important;
+  line-height: 1.55 !important;
+  color: var(--muted) !important;
+  margin-top: 0.4rem !important;
+}
+
+.zcorte-swal-actions {
+  gap: 0.625rem !important;
+  margin-top: 1.35rem !important;
+}
+
+.zcorte-swal-btn-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid var(--button);
+  border-radius: 0;
+  background: var(--button);
+  color: var(--button-text);
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.zcorte-swal-btn-confirm:hover {
+  background: var(--button-hover);
+  border-color: var(--button-hover);
+}
+
+.zcorte-swal-btn-destructive {
+  border-color: var(--color-status-error);
+  background: var(--color-status-error);
+  color: #f7f7f4;
+}
+
+.zcorte-swal-btn-destructive:hover {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
+}
+
+.zcorte-swal-btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.zcorte-swal-btn-cancel:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.zcorte-swal-btn-confirm:focus-visible,
+.zcorte-swal-btn-cancel:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.zcorte-swal-progress {
+  background: var(--ink) !important;
+  opacity: 0.28;
+}
+
+.zcorte-swal-close {
+  color: var(--muted) !important;
+  font-size: 1.15rem !important;
+}
+
+.zcorte-swal-close:hover {
+  color: var(--ink) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zcorte-swal-popup,
+  .zcorte-swal-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}

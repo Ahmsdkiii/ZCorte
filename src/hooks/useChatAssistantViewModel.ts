@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantChatResponseDTO, AssistantMessageDTO } from "@/models/types/assistant";
+import { notify } from "@/lib/notify";
 
 export const INITIAL_SUGGESTIONS = [
   "Recommend under Rp750k",
@@ -90,7 +91,9 @@ export function useChatAssistantViewModel() {
 
         if (res.status === 429) {
           setIsRateLimited(true);
-          setError("Too many requests. Please wait a moment before sending another message.");
+          const msg = "Too many requests. Please wait a moment before sending another message.";
+          setError(msg);
+          notify.warning("Rate Limit Reached", msg);
           return;
         }
 
@@ -110,7 +113,9 @@ export function useChatAssistantViewModel() {
 
         setMessages((prev) => [...prev, assistantMessage]);
       } catch {
-        setError("Assistant is temporarily unavailable. Try one of the quick suggestions below.");
+        const msg = "Assistant is temporarily unavailable. Try one of the quick suggestions below.";
+        setError(msg);
+        notify.error("Assistant Unavailable", msg);
         setMessages((prev) => [
           ...prev,
           {

@@ -6,6 +6,7 @@ import {
   simulatorRunCommandAction,
   syncTelegramAlertsAction,
 } from "@/actions/telegram-simulator.actions";
+import { notify } from "@/lib/notify";
 import type {
   TelegramMessageDTO,
   TelegramNotificationDTO,
@@ -84,7 +85,9 @@ export function useTelegramSimulatorViewModel(notifications: TelegramNotificatio
             },
           ]);
         } else {
-          setErrorMessage(result.error || "Command execution failed.");
+          const msg = result.error || "Command execution failed.";
+          setErrorMessage(msg);
+          notify.error("Command Failed", msg);
         }
       });
     },
@@ -98,10 +101,14 @@ export function useTelegramSimulatorViewModel(notifications: TelegramNotificatio
     startSyncTransition(async () => {
       const result = await syncTelegramAlertsAction();
       if (result.success) {
-        setStatusMessage(result.message || "Live alerts synced.");
+        const msg = result.message || "Live alerts synced.";
+        setStatusMessage(msg);
+        notify.success("Alerts Synced", msg);
         router.refresh();
       } else {
-        setErrorMessage(result.error || "Failed to sync alerts.");
+        const msg = result.error || "Failed to sync alerts.";
+        setErrorMessage(msg);
+        notify.error("Sync Failed", msg);
       }
     });
   }, [router]);

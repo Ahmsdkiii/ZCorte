@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getWishlistProductIdsAction, toggleWishlistAction } from "@/actions/wishlist.actions";
+import { notify } from "@/lib/notify";
 
 interface WishlistContextValue {
   wishlistedIds: ReadonlySet<string>;
@@ -57,6 +58,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const toggleWishlist = useCallback(
     async (productId: string) => {
       if (!isAuthenticated && !isLoading) {
+        notify.info("Sign In Required", "Sign in to save pieces to your ZCorté wishlist.");
         const callbackUrl = encodeURIComponent(pathname || "/shop");
         router.push(`/login?callbackUrl=${callbackUrl}`);
         return;
@@ -94,6 +96,12 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
             else next.delete(productId);
             return next;
           });
+          notify.error("Wishlist Error", result.error ?? "Could not update wishlist.");
+        } else {
+          notify.success(
+            wasWishlisted ? "Removed from Wishlist" : "Saved to Wishlist",
+            wasWishlisted ? "Piece removed from your archive." : "Piece saved to your archive."
+          );
         }
       } finally {
         setPendingProductIds((prev) => {

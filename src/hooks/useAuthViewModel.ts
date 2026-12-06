@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginAction, registerAction } from "@/actions/auth.actions";
+import { notify } from "@/lib/notify";
 
 export function useAuthViewModel(mode: "login" | "register") {
   const router = useRouter();
@@ -65,12 +66,15 @@ export function useAuthViewModel(mode: "login" | "register") {
           });
 
           if (!res.success) {
-            setErrorMessage(res.message ?? "Authentication failed.");
+            const msg = res.message ?? "Authentication failed.";
+            setErrorMessage(msg);
+            notify.error("Sign In Failed", msg);
             if (res.fieldErrors) setFieldErrors(res.fieldErrors);
             setIsSubmitting(false);
             return;
           }
 
+          notify.success("Welcome Back", "You are now signed in to ZCorté.");
           // If owner login and no specific callbackUrl, redirect to /admin
           const destination =
             res.user?.role === "OWNER" && callbackUrl === "/" ? "/admin" : callbackUrl;
@@ -86,17 +90,22 @@ export function useAuthViewModel(mode: "login" | "register") {
           });
 
           if (!res.success) {
-            setErrorMessage(res.message ?? "Registration failed.");
+            const msg = res.message ?? "Registration failed.";
+            setErrorMessage(msg);
+            notify.error("Registration Failed", msg);
             if (res.fieldErrors) setFieldErrors(res.fieldErrors);
             setIsSubmitting(false);
             return;
           }
 
+          notify.success("Account Created", "Welcome to ZCorté.");
           router.push(callbackUrl);
           router.refresh();
         }
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : "An unexpected error occurred.");
+        const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
+        setErrorMessage(msg);
+        notify.error("Unexpected Error", msg);
       } finally {
         setIsSubmitting(false);
       }

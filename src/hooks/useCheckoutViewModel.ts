@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCartViewModel } from "./useCartViewModel";
+import { notify } from "@/lib/notify";
 import {
   CheckoutFormData,
   CheckoutFormErrors,
@@ -141,7 +142,13 @@ export function useCheckoutViewModel() {
   const handleSubmitOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0 || isSubmitting) return;
-    if (!validate()) return;
+    if (!validate()) {
+      notify.warning(
+        "Incomplete Checkout Form",
+        "Please review the highlighted fields before continuing."
+      );
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -166,6 +173,7 @@ export function useCheckoutViewModel() {
       setSubmittedOrder(orderSnapshot);
       clearCart();
       setIsSubmitting(false);
+      notify.success("Order Placed", `Order ${orderSnapshot.orderNumber} has been confirmed.`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }, 450);
   };
