@@ -54,9 +54,7 @@ function parseActiveFilters(
     activePricePreset: PRICE_RANGE_PRESETS.some((p) => p.id === priceParam) ? priceParam : "all",
     minPrice: parseNonNegInt(searchParams.get("minPrice")),
     maxPrice: parseNonNegInt(searchParams.get("maxPrice")),
-    activeSort: (sortParam === "price-asc" ||
-    sortParam === "price-desc" ||
-    sortParam === "name-asc"
+    activeSort: (sortParam === "price-asc" || sortParam === "price-desc" || sortParam === "name-asc"
       ? sortParam
       : "featured") as ProductSortOption,
     searchQuery: rawQ.length >= 2 ? rawQ : "",
@@ -125,7 +123,10 @@ function useShopPagination(
     if (result.ok) {
       setPagination((prev) => ({
         baseKey: baseQueryKey,
-        extraItems: [...(prev?.baseKey === baseQueryKey ? prev.extraItems : []), ...result.data.items],
+        extraItems: [
+          ...(prev?.baseKey === baseQueryKey ? prev.extraItems : []),
+          ...result.data.items,
+        ],
         page: result.data.page,
         hasMore: result.data.hasMore,
       }));
@@ -135,7 +136,15 @@ function useShopPagination(
     setIsLoadingMore(false);
   }, [baseQueryKey, currentPage, filters, hasMore, initialCatalog.pageSize, isLoadingMore]);
 
-  return { products, currentPage, hasMore, isLoadingMore, loadMoreError, setLoadMoreError, loadMore };
+  return {
+    products,
+    currentPage,
+    hasMore,
+    isLoadingMore,
+    loadMoreError,
+    setLoadMoreError,
+    loadMore,
+  };
 }
 
 export function useShopViewModel(
@@ -164,7 +173,9 @@ export function useShopViewModel(
       }
       const query = params.toString();
       paging.setLoadMoreError(null);
-      startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }));
+      startTransition(() =>
+        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+      );
     },
     [paging, pathname, router, searchParams]
   );

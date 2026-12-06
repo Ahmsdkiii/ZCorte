@@ -222,16 +222,38 @@ export const productRepository = {
 
   async findCatalogFilterOptions(client: DbClient = prisma) {
     const [collections, categories, variantSizes, colors, priceAgg] = await Promise.all([
-      client.collection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { slug: true, name: true, accentColor: true } }),
-      client.category.findMany({ where: { products: { some: ACTIVE_PRODUCT_BASE } }, orderBy: { name: "asc" }, select: { slug: true, name: true } }),
-      client.productVariant.findMany({ where: { product: ACTIVE_PRODUCT_BASE, size: { not: null }, stock: { gt: 0 } }, distinct: ["size"], select: { size: true } }),
-      client.productColor.findMany({ where: { product: ACTIVE_PRODUCT_BASE }, orderBy: { name: "asc" }, select: { name: true, swatchHex: true } }),
-      client.product.aggregate({ where: ACTIVE_PRODUCT_BASE, _min: { price: true }, _max: { price: true } }),
+      client.collection.findMany({
+        where: { isActive: true },
+        orderBy: { name: "asc" },
+        select: { slug: true, name: true, accentColor: true },
+      }),
+      client.category.findMany({
+        where: { products: { some: ACTIVE_PRODUCT_BASE } },
+        orderBy: { name: "asc" },
+        select: { slug: true, name: true },
+      }),
+      client.productVariant.findMany({
+        where: { product: ACTIVE_PRODUCT_BASE, size: { not: null }, stock: { gt: 0 } },
+        distinct: ["size"],
+        select: { size: true },
+      }),
+      client.productColor.findMany({
+        where: { product: ACTIVE_PRODUCT_BASE },
+        orderBy: { name: "asc" },
+        select: { name: true, swatchHex: true },
+      }),
+      client.product.aggregate({
+        where: ACTIVE_PRODUCT_BASE,
+        _min: { price: true },
+        _max: { price: true },
+      }),
     ]);
     return {
       collections,
       categories,
-      sizes: variantSizes.map((row) => row.size).filter((size): size is string => typeof size === "string"),
+      sizes: variantSizes
+        .map((row) => row.size)
+        .filter((size): size is string => typeof size === "string"),
       colors,
       minPrice: priceAgg._min.price,
       maxPrice: priceAgg._max.price,
