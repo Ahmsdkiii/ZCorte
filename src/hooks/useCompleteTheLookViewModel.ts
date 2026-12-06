@@ -5,6 +5,7 @@ import type { OutfitSuggestion } from "@/models/domain/outfitRules";
 import { getAvailableSizes, getProductStock } from "@/models/domain/productRules";
 import type { ProductColorId, ProductSize } from "@/models/types/product";
 import { useCartViewModel } from "@/hooks/useCartViewModel";
+import { notify } from "@/lib/notify";
 
 export interface OutfitItemSelection {
   colorId: ProductColorId;
@@ -69,9 +70,14 @@ export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggesti
     (suggestion: OutfitSuggestion) => {
       const { colorId, size } = getSelection(suggestion);
       if (getProductStock(suggestion.product, colorId, size) <= 0) {
+        notify.warning("Out of Stock", `${suggestion.product.name} is currently out of stock.`);
         return;
       }
       addItem(suggestion.product, size, 1, colorId);
+      notify.success(
+        "Added to Bag",
+        `${suggestion.product.name}${size ? ` (${size})` : ""} added to your bag.`
+      );
       setAddedIds((prev) => ({ ...prev, [suggestion.product.id]: true }));
       window.setTimeout(() => {
         setAddedIds((prev) => ({ ...prev, [suggestion.product.id]: false }));
@@ -92,7 +98,13 @@ export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggesti
     if (addedCount > 0) {
       setAddedAll(true);
       openCart();
+      notify.success(
+        "Look Added to Bag",
+        `${addedCount} piece${addedCount > 1 ? "s" : ""} added to your bag.`
+      );
       window.setTimeout(() => setAddedAll(false), 1800);
+    } else {
+      notify.warning("Out of Stock", "No in-stock pieces available to add.");
     }
   }, [addItem, getSelection, openCart, suggestions]);
 

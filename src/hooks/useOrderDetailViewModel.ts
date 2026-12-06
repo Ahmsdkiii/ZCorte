@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cancelMyOrderAction, simulateOrderPaymentAction } from "@/actions/order-mutation.actions";
+import { notify } from "@/lib/notify";
 
 export function useOrderDetailViewModel(orderNumber: string) {
   const router = useRouter();
@@ -16,7 +17,16 @@ export function useOrderDetailViewModel(orderNumber: string) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleCancelOrder = () => {
+  const handleCancelOrder = async () => {
+    const confirmed = await notify.confirm({
+      title: `Cancel Order ${orderNumber}?`,
+      text: "Stock will be returned to inventory and this order cannot be reopened.",
+      confirmText: "YES, CANCEL ORDER",
+      cancelText: "KEEP ORDER",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setMessage(null);
     setError(null);
 
@@ -30,11 +40,15 @@ export function useOrderDetailViewModel(orderNumber: string) {
       });
 
       if (result.success) {
-        setMessage(result.message || "Order cancelled successfully.");
+        const msg = result.message || "Order cancelled successfully.";
+        setMessage(msg);
+        notify.success("Order Cancelled", msg);
         setIsCancelOpen(false);
         router.refresh();
       } else {
-        setError(result.error || "Failed to cancel order.");
+        const msg = result.error || "Failed to cancel order.";
+        setError(msg);
+        notify.error("Cancellation Failed", msg);
       }
     });
   };
@@ -46,11 +60,15 @@ export function useOrderDetailViewModel(orderNumber: string) {
     startTransition(async () => {
       const result = await simulateOrderPaymentAction(orderNumber);
       if (result.success) {
-        setMessage(result.message || "Payment verified.");
+        const msg = result.message || "Payment verified.";
+        setMessage(msg);
+        notify.success("Payment Verified", msg);
         setIsCancelOpen(false);
         router.refresh();
       } else {
-        setError(result.error || "Failed to simulate payment.");
+        const msg = result.error || "Failed to simulate payment.";
+        setError(msg);
+        notify.error("Payment Error", msg);
       }
     });
   };
@@ -59,9 +77,12 @@ export function useOrderDetailViewModel(orderNumber: string) {
     try {
       await navigator.clipboard.writeText(trackingNumber);
       setCopiedAwb(true);
+      notify.info("Tracking Copied", `AWB ${trackingNumber} copied to clipboard.`);
       window.setTimeout(() => setCopiedAwb(false), 2000);
     } catch {
-      setError("Could not copy tracking number to clipboard.");
+      const msg = "Could not copy tracking number to clipboard.";
+      setError(msg);
+      notify.error("Clipboard Error", msg);
     }
   };
 

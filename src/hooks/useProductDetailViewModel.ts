@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import { useCart } from "@/components/providers/CartProvider";
+import { notify } from "@/lib/notify";
 import {
   getAvailableSizes,
   getGalleryImages,
@@ -87,7 +88,9 @@ export function useProductDetailViewModel(product: Product) {
 
   const handleAddToBag = () => {
     if (!oneSize && !selectedSize) {
-      setErrorMessage("Please select a size before adding to your bag.");
+      const msg = "Please select a size before adding to your bag.";
+      setErrorMessage(msg);
+      notify.warning("Select a Size", msg);
       // Focus size selector element if present
       const sizeSelectorElem = document.querySelector<HTMLButtonElement>(
         '[data-testid="size-selector-btn"]'
@@ -97,17 +100,25 @@ export function useProductDetailViewModel(product: Product) {
     }
 
     if (currentStock <= 0) {
-      setErrorMessage("This variant is currently out of stock.");
+      const msg = "This variant is currently out of stock.";
+      setErrorMessage(msg);
+      notify.error("Out of Stock", msg);
       return;
     }
 
     if (quantity > currentStock) {
-      setErrorMessage(`Only ${currentStock} item(s) available in this variant.`);
+      const msg = `Only ${currentStock} item(s) available in this variant.`;
+      setErrorMessage(msg);
+      notify.warning("Limited Stock", msg);
       return;
     }
 
     addItem(product, oneSize ? null : selectedSize, quantity, selectedColorId);
     setErrorMessage(null);
+    notify.success(
+      "Added to Bag",
+      `${product.name}${selectedSize ? ` (${selectedSize})` : ""} × ${quantity}`
+    );
   };
 
   const nextImage = () => {

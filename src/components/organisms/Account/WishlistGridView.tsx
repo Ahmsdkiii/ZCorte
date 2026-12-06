@@ -11,6 +11,7 @@ import { getProductStock } from "@/models/domain/productRules";
 import type { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import type { WishlistItemDTO } from "@/models/types/wishlist";
 import { formatIDR } from "@/lib/utils";
+import { notify } from "@/lib/notify";
 
 interface WishlistGridViewProps {
   initialItems: WishlistItemDTO[];
@@ -38,39 +39,38 @@ function findFirstAvailableVariant(
 export function WishlistGridView({ initialItems }: WishlistGridViewProps) {
   const [items, setItems] = useState<WishlistItemDTO[]>(initialItems);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const { addItem, openCart } = useCart();
   const { removeLocalId } = useWishlist();
 
   const handleRemove = async (productId: string, name: string) => {
     setBusyId(productId);
-    setFeedback(null);
     const res = await removeWishlistItemAction(productId);
     setBusyId(null);
 
     if (res.success) {
       setItems((prev) => prev.filter((item) => item.productId !== productId));
       removeLocalId(productId);
-      setFeedback(`Removed ${name} from your wishlist.`);
+      notify.success("Removed from Wishlist", `${name} removed from your saved archive.`);
     } else {
-      setFeedback(res.error ?? "Unable to remove item.");
+      notify.error("Remove Failed", res.error ?? "Unable to remove item.");
     }
   };
 
   const handleMoveToBag = async (item: WishlistItemDTO) => {
     if (!item.isAvailable) {
-      setFeedback(`${item.product.name} is currently unavailable.`);
+      notify.warning("Unavailable", `${item.product.name} is currently unavailable.`);
       return;
     }
     const available = findFirstAvailableVariant(item.product);
     if (!available) {
-      setFeedback(`${item.product.name} is currently out of stock.`);
+      notify.warning("Out of Stock", `${item.product.name} is currently out of stock.`);
       return;
     }
     addItem(item.product, available.size, 1, available.colorId);
     openCart();
-    setFeedback(
-      `Added ${item.product.name}${available.size ? ` (${available.size})` : ""} to your bag.`
+    notify.success(
+      "Added to Bag",
+      `${item.product.name}${available.size ? ` (${available.size})` : ""} added to your bag.`
     );
   };
 
@@ -96,16 +96,6 @@ export function WishlistGridView({ initialItems }: WishlistGridViewProps) {
           </span>
         </div>
       </div>
-
-      {feedback && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="mt-6 border border-line bg-surface-raised px-4 py-3 text-xs text-ink"
-        >
-          {feedback}
-        </p>
-      )}
 
       {items.length === 0 ? (
         <div className="mt-12 flex flex-col items-center justify-center border border-line bg-surface-raised px-6 py-16 text-center">

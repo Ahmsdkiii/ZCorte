@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import { useCart } from "@/components/providers/CartProvider";
+import { notify } from "@/lib/notify";
 import {
   getAvailableSizes,
   getProductStock,
@@ -22,7 +23,12 @@ export function useQuickAddViewModel() {
   const openQuickAdd = (product: Product, initialColorId?: ProductColorId) => {
     const colorId = initialColorId ?? product.colors[0]?.id ?? "graphite";
     if (isOneSize(product)) {
+      if (getProductStock(product, colorId, null) <= 0) {
+        notify.warning("Out of Stock", `${product.name} is currently out of stock.`);
+        return;
+      }
       addItem(product, null, 1, colorId);
+      notify.success("Added to Bag", `${product.name} added to your bag.`);
       return;
     }
     const available = getAvailableSizes(product, colorId);
@@ -77,13 +83,24 @@ export function useQuickAddViewModel() {
   const confirmAdd = () => {
     if (!selectedProduct) return;
     if (isOneSize(selectedProduct)) {
+      if (currentStock <= 0) {
+        notify.warning("Out of Stock", `${selectedProduct.name} is currently out of stock.`);
+        return;
+      }
       addItem(selectedProduct, null, 1, selectedColorId);
+      notify.success("Added to Bag", `${selectedProduct.name} added to your bag.`);
       closeQuickAdd();
       return;
     }
     if (selectedSize && currentStock > 0) {
       addItem(selectedProduct, selectedSize, 1, selectedColorId);
+      notify.success(
+        "Added to Bag",
+        `${selectedProduct.name} (${selectedSize}) added to your bag.`
+      );
       closeQuickAdd();
+    } else {
+      notify.warning("Out of Stock", "Selected size is currently unavailable.");
     }
   };
 

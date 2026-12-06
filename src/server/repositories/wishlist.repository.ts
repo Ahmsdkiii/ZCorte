@@ -97,4 +97,3 @@ export async function deleteWishlistItem(userId: string, productId: string) {
     where: { userId, productId },
   });
 }
-

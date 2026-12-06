@@ -10,6 +10,7 @@ import {
 import type { AdminSettingsDataDTO } from "@/models/types/admin-ops";
 import { AdminSubpageHeader } from "@/components/organisms/Admin/AdminSubpageHeader";
 import { BrandStoryEditorForm } from "@/components/organisms/Admin/Ops/BrandStoryEditorForm";
+import { notify } from "@/lib/notify";
 
 interface AdminSettingsViewProps {
   initialData: AdminSettingsDataDTO;
@@ -47,10 +48,14 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
       });
 
       if (result.success) {
-        setMessage(result.message || "Operational settings saved.");
+        const msg = result.message || "Operational settings saved.";
+        setMessage(msg);
+        notify.success("Settings Saved", msg);
         router.refresh();
       } else {
-        setError(result.error || "Failed to save settings.");
+        const msg = result.error || "Failed to save settings.";
+        setError(msg);
+        notify.error("Save Failed", msg);
       }
     });
   };
@@ -69,10 +74,14 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
       });
 
       if (result.success) {
-        setMessage(result.message || "Brand Story updated.");
+        const msg = result.message || "Brand Story updated.";
+        setMessage(msg);
+        notify.success("Brand Story Published", msg);
         router.refresh();
       } else {
-        setError(result.error || "Failed to save Brand Story.");
+        const msg = result.error || "Failed to save Brand Story.";
+        setError(msg);
+        notify.error("Publish Failed", msg);
       }
     });
   };

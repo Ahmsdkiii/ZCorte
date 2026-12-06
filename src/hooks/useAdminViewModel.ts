@@ -12,6 +12,7 @@ import {
   adminUpdateProductStatusAction,
 } from "@/actions/admin.actions";
 import { adminCreateProductAction } from "@/actions/admin-product.actions";
+import { notify } from "@/lib/notify";
 
 export type AdminTab = "overview" | "orders" | "products";
 export type AdminOrderFilter = "ALL" | AdminOrderStatus;
@@ -68,11 +69,15 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
       });
 
       if (result.success) {
-        setMessage(result.message || "Order updated.");
+        const msg = result.message || "Order updated.";
+        setMessage(msg);
+        notify.success("Order Updated", msg);
         setSelectedOrder(null);
         router.refresh();
       } else {
-        setError(result.error || "Failed to update order.");
+        const msg = result.error || "Failed to update order.";
+        setError(msg);
+        notify.error("Update Failed", msg);
       }
     });
   };
@@ -88,10 +93,14 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
       });
 
       if (result.success) {
-        setMessage(result.message || "Product status updated.");
+        const msg = result.message || "Product status updated.";
+        setMessage(msg);
+        notify.success("Catalog Updated", msg);
         router.refresh();
       } else {
-        setError(result.error || "Failed to update product.");
+        const msg = result.error || "Failed to update product.";
+        setError(msg);
+        notify.error("Update Failed", msg);
       }
     });
   };
@@ -112,11 +121,15 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
     startTransition(async () => {
       const result = await adminCreateProductAction(formData);
       if (result.success) {
-        setMessage(result.message || "Product created successfully.");
+        const msg = result.message || "Product created successfully.";
+        setMessage(msg);
+        notify.success("Product Created", msg);
         setIsProductModalOpen(false);
         router.refresh();
       } else {
-        setError(result.error || "Failed to create product.");
+        const msg = result.error || "Failed to create product.";
+        setError(msg);
+        notify.error("Creation Failed", msg);
       }
     });
   };

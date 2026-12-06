@@ -7,6 +7,7 @@ import { adjustVariantStockAction } from "@/actions/admin-inventory.actions";
 import type { AdminInventoryDataDTO, InventoryVariantDTO } from "@/models/types/admin-ops";
 import { AdminSubpageHeader } from "@/components/organisms/Admin/AdminSubpageHeader";
 import { InventoryAdjustPanel } from "@/components/organisms/Admin/Ops/InventoryAdjustPanel";
+import { notify } from "@/lib/notify";
 
 interface AdminInventoryViewProps {
   initialData: AdminInventoryDataDTO;
@@ -62,11 +63,15 @@ export const AdminInventoryView: FC<AdminInventoryViewProps> = ({ initialData })
       });
 
       if (result.success) {
-        setMessage(result.message || "Inventory updated.");
+        const msg = result.message || "Inventory updated.";
+        setMessage(msg);
+        notify.success("Inventory Adjusted", msg);
         setSelected(null);
         router.refresh();
       } else {
-        setError(result.error || "Failed to update inventory.");
+        const msg = result.error || "Failed to update inventory.";
+        setError(msg);
+        notify.error("Adjustment Failed", msg);
       }
     });
   };
