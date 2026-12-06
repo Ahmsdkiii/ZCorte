@@ -6,9 +6,12 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Bot,
+  Boxes,
+  FileClock,
   LayoutDashboard,
   LogOut,
   Package,
+  Settings,
   ShoppingBag,
   Store,
   X,
@@ -161,6 +164,9 @@ export const AdminSidebar: FC<AdminSidebarProps> = ({
             </p>
             <ul className="space-y-1">
               {[
+                { href: "/admin/inventory", label: "Inventory Ledger", icon: Boxes },
+                { href: "/admin/settings", label: "Store Settings", icon: Settings },
+                { href: "/admin/audit", label: "Audit Log", icon: FileClock },
                 { href: "/admin/telegram", label: "Telegram Simulator", icon: Bot },
                 { href: "/", label: "Live Storefront", icon: Store },
                 { href: "/shop", label: "Public Catalog", icon: Package },
