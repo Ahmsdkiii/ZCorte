@@ -1,0 +1,1 @@
+export { ChatAssistantDrawer } from "./ChatAssistantDrawer";
