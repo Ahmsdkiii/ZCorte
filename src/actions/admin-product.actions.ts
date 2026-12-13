@@ -16,11 +16,6 @@ export async function adminCreateProductAction(params: {
   fit: "SLIM" | "REGULAR" | "RELAXED";
   status: "ACTIVE" | "DRAFT";
 }): Promise<AdminActionResult> {
-  const session = await requireRole(Role.OWNER);
-  if (!session || session.role !== Role.OWNER) {
-    return { success: false, error: "Unauthorized. Owner role required." };
-  }
-
   const name = params.name.trim();
   const slug = name
     .toLowerCase()
@@ -35,6 +30,7 @@ export async function adminCreateProductAction(params: {
   }
 
   try {
+    await requireRole(Role.OWNER);
     const [collection, category] = await Promise.all([
       prisma.collection.findUnique({ where: { slug: params.collectionSlug } }),
       prisma.category.findUnique({ where: { slug: params.categorySlug } }),

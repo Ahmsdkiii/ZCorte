@@ -35,17 +35,13 @@ function parseShippingAddress(raw: unknown): OrderShippingAddressDTO {
 export async function getOrderDetailAction(
   orderNumber: string
 ): Promise<OrderDetailActionResult<OrderDetailDTO>> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required." };
-  }
-
   const trimmedOrderNumber = orderNumber.trim();
   if (!trimmedOrderNumber) {
     return { success: false, error: "Invalid order reference." };
   }
 
   try {
+    const session = await requireUser();
     const order = await prisma.order.findUnique({
       where: { orderNumber: trimmedOrderNumber },
       include: {

@@ -9,14 +9,10 @@ import type { OrderDetailActionResult } from "@/actions/order-detail.actions";
 export async function simulateOrderPaymentAction(
   orderNumber: string
 ): Promise<OrderDetailActionResult> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required." };
-  }
-
   const trimmed = orderNumber.trim();
 
   try {
+    const session = await requireUser();
     await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({ where: { orderNumber: trimmed } });
       if (!order || order.userId !== session.userId) {
