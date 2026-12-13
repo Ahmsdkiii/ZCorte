@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { placeOrderAction } from "@/actions/order.actions";
 import { useCartViewModel } from "./useCartViewModel";
 import { notify } from "@/lib/notify";
 import {
@@ -10,7 +12,6 @@ import {
   PaymentMethodOption,
   ShippingMethodId,
   ShippingMethodOption,
-  SubmittedOrder,
 } from "@/models/types/checkout";
 
 export const SHIPPING_METHODS: [ShippingMethodOption, ...ShippingMethodOption[]] = [
@@ -68,14 +69,16 @@ const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
 const POSTAL_REGEX = /^\d{5}$/;
 
 export function useCheckoutViewModel() {
+  const router = useRouter();
   const { items, subtotal, totalCount, updateQuantity, removeItem, clearCart } = useCartViewModel();
+  const idempotencyKey = useRef<string | null>(null);
 
   const [form, setForm] = useState<CheckoutFormData>(INITIAL_FORM);
   const [errors, setErrors] = useState<CheckoutFormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>("standard");
   const [paymentMethodId, setPaymentMethodId] = useState<PaymentMethodId>("virtual_account");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder | null>(null);
 
   const selectedShipping =
     SHIPPING_METHODS.find((m) => m.id === shippingMethodId) ?? SHIPPING_METHODS[0];
@@ -151,31 +154,67 @@ export function useCheckoutViewModel() {
     }
 
     setIsSubmitting(true);
+    setSubmitError(null);
+    const requestId = idempotencyKey.current ?? window.crypto.randomUUID();
+    idempotencyKey.current = requestId;
 
-    const randomCode = String(Math.floor(1000 + Math.random() * 9000));
-    const orderSnapshot: SubmittedOrder = {
-      orderNumber: `ZCT-2611-${randomCode}`,
-      createdAt: new Date().toLocaleDateString("en-ID", {
-        year: "numeric",
-        month: "short",
-        day: "2-digit",
-      }),
-      items: [...items],
-      subtotal,
-      shippingCost,
-      total,
-      shippingMethod: selectedShipping,
-      paymentMethod: selectedPayment,
-      customer: { ...form },
-    };
+    void (async () => {
+      try {
+        const cartItems = items.map((item) => {
+          const color = item.product.colors.find((candidate) => candidate.id === item.colorId);
+          const variantId = item.size
+            ? color?.variantIdBySize?.[item.size]
+            : color?.variantIdOneSize;
+          return variantId ? { variantId, quantity: item.quantity } : null;
+        });
 
-    window.setTimeout(() => {
-      setSubmittedOrder(orderSnapshot);
-      clearCart();
-      setIsSubmitting(false);
-      notify.success("Order Placed", `Order ${orderSnapshot.orderNumber} has been confirmed.`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 450);
+        if (cartItems.some((item) => item === null)) {
+          throw new Error("One or more bag items are no longer available for checkout.");
+        }
+
+        const paymentMethod =
+          paymentMethodId === "virtual_account"
+            ? "VA"
+            : paymentMethodId === "qris"
+              ? "QRIS"
+              : "CARD";
+        const result = await placeOrderAction({
+          checkout: {
+            recipientName: `${form.firstName.trim()} ${form.lastName.trim()}`.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim().replace(/[\s-]/g, ""),
+            street: form.address.trim(),
+            ...(form.apartment.trim() ? { apartment: form.apartment.trim() } : {}),
+            city: form.city.trim(),
+            province: form.province.trim(),
+            postalCode: form.postalCode.trim(),
+            ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+          },
+          shippingId: shippingMethodId,
+          paymentMethod,
+          cartItems: cartItems.filter((item) => item !== null),
+          idempotencyKey: requestId,
+        });
+
+        if (!result.ok) {
+          setSubmitError(result.message);
+          notify.error("Checkout Failed", result.message);
+          return;
+        }
+
+        clearCart();
+        idempotencyKey.current = null;
+        notify.success("Order Placed", `Order ${result.data.orderNumber} is awaiting payment.`);
+        router.push(`/account/orders/${encodeURIComponent(result.data.orderNumber)}`);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Unable to submit your order. Please try again.";
+        setSubmitError(message);
+        notify.error("Checkout Failed", message);
+      } finally {
+        setIsSubmitting(false);
+      }
+    })();
   };
 
   return {
@@ -186,6 +225,7 @@ export function useCheckoutViewModel() {
     total,
     form,
     errors,
+    submitError,
     shippingMethods: SHIPPING_METHODS,
     paymentMethods: PAYMENT_METHODS,
     shippingMethodId,
@@ -193,7 +233,6 @@ export function useCheckoutViewModel() {
     selectedShipping,
     selectedPayment,
     isSubmitting,
-    submittedOrder,
     updateField,
     setShippingMethodId,
     setPaymentMethodId,

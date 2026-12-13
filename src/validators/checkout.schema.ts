@@ -45,6 +45,18 @@ export const placeOrderInputSchema = z
     checkout: checkoutFormSchema,
     shippingId: z.enum(["standard", "express"]),
     paymentMethod: z.enum(["VA", "QRIS", "CARD"]),
+    cartItems: z
+      .array(
+        z
+          .object({
+            variantId: z.string().trim().min(1).max(64),
+            quantity: z.number().int().min(1).max(10),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(20)
+      .optional(),
     idempotencyKey: z
       .string({ message: "Idempotency key is required." })
       .trim()

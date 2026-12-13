@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cancelMyOrderAction } from "@/actions/order.actions";
-import { simulateOrderPaymentAction } from "@/actions/order-mutation.actions";
+import { retryPaymentAction, simulatePaymentAction } from "@/actions/order-mutation.actions";
 import { notify } from "@/lib/notify";
 
 export function useOrderDetailViewModel(orderNumber: string) {
@@ -54,22 +54,48 @@ export function useOrderDetailViewModel(orderNumber: string) {
     });
   };
 
-  const handleSimulatePayment = () => {
+  const handleSimulatePayment = (outcome: "success" | "failure") => {
     setMessage(null);
     setError(null);
 
     startTransition(async () => {
-      const result = await simulateOrderPaymentAction(orderNumber);
-      if (result.success) {
-        const msg = result.message || "Payment verified.";
+      const result = await simulatePaymentAction({ orderNumber, outcome });
+      if (result.ok) {
+        const isPaid = result.data.paymentStatus === "PAID";
+        const msg = isPaid
+          ? "Payment verified. Your order is now being prepared."
+          : "Payment simulation failed. You can try again with a new payment.";
         setMessage(msg);
-        notify.success("Payment Verified", msg);
-        setIsCancelOpen(false);
+        if (isPaid) {
+          notify.success("Payment Verified", msg);
+          setIsCancelOpen(false);
+        } else {
+          notify.info("Payment Not Completed", msg);
+        }
         router.refresh();
       } else {
-        const msg = result.error || "Failed to simulate payment.";
+        const msg = result.message || "Failed to simulate payment.";
         setError(msg);
         notify.error("Payment Error", msg);
+      }
+    });
+  };
+
+  const handleRetryPayment = () => {
+    setMessage(null);
+    setError(null);
+
+    startTransition(async () => {
+      const result = await retryPaymentAction({ orderNumber });
+      if (result.ok) {
+        const msg = "A new payment is ready. Choose an outcome to continue.";
+        setMessage(msg);
+        notify.success("Payment Ready", msg);
+        router.refresh();
+      } else {
+        const msg = result.message || "Failed to retry payment.";
+        setError(msg);
+        notify.error("Payment Retry Failed", msg);
       }
     });
   };
@@ -104,6 +130,7 @@ export function useOrderDetailViewModel(orderNumber: string) {
     error,
     handleCancelOrder,
     handleSimulatePayment,
+    handleRetryPayment,
     handleCopyTracking,
     handlePrintInvoice,
   };

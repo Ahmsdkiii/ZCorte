@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCheckoutViewModel } from "@/hooks/useCheckoutViewModel";
 import { CheckoutFormSection } from "./CheckoutView/CheckoutFormSection";
 import { CheckoutSummarySection } from "./CheckoutView/CheckoutSummarySection";
-import { CheckoutConfirmationSection } from "./CheckoutView/CheckoutConfirmationSection";
 
 export function CheckoutView() {
   const {
@@ -20,7 +19,7 @@ export function CheckoutView() {
     shippingMethodId,
     paymentMethodId,
     isSubmitting,
-    submittedOrder,
+    submitError,
     updateField,
     setShippingMethodId,
     setPaymentMethodId,
@@ -46,9 +45,7 @@ export function CheckoutView() {
         <span className="text-ink font-medium">CHECKOUT</span>
       </nav>
 
-      {submittedOrder ? (
-        <CheckoutConfirmationSection order={submittedOrder} />
-      ) : items.length === 0 ? (
+      {items.length === 0 ? (
         <section
           aria-labelledby="empty-checkout-heading"
           className="border border-line bg-surface-raised px-6 py-16 text-center md:py-24"
@@ -73,6 +70,15 @@ export function CheckoutView() {
         </section>
       ) : (
         <>
+          {submitError && (
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="mb-6 border border-status-error/40 bg-red-50 px-4 py-3 text-xs text-status-error"
+            >
+              {submitError}
+            </p>
+          )}
           <div className="mb-10 border-b border-line pb-7 md:mb-12">
             <span className="eyebrow block text-muted">ZCORTÉ / ORDER DISPATCH</span>
             <h1 className="mt-2.5 text-[clamp(34px,5.2vw,68px)] font-bold leading-[0.95] tracking-[-0.045em] text-ink uppercase">

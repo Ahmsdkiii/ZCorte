@@ -61,7 +61,7 @@ export async function getOrderDetailAction(
             },
           },
         },
-        payments: { orderBy: { createdAt: "desc" }, take: 1 },
+        payments: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
         statusHistory: { orderBy: { createdAt: "asc" } },
       },
     });

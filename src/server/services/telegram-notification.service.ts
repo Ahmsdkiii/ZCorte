@@ -1,6 +1,12 @@
 import "server-only";
 
-import { NotificationStatus, NotificationType, OrderStatus, ProductStatus } from "@prisma/client";
+import {
+  NotificationStatus,
+  NotificationType,
+  OrderStatus,
+  ProductStatus,
+  Role,
+} from "@prisma/client";
 import type {
   TelegramNotificationDTO,
   TelegramNotificationStatus,
@@ -16,6 +22,46 @@ function extractNotificationText(raw: unknown): { title: string; body: string } 
 }
 
 export const telegramNotificationService = {
+  async recordPaymentNotification(input: {
+    orderNumber: string;
+    paymentId: string;
+    type: typeof NotificationType.ORDER_PAID | typeof NotificationType.PAYMENT_NEEDS_ATTENTION;
+    expectedAmount: number;
+    receivedAmount: number;
+  }): Promise<void> {
+    const owners = await prisma.user.findMany({
+      where: { role: Role.OWNER },
+      select: { id: true },
+    });
+    const now = new Date();
+    const isPaid = input.type === NotificationType.ORDER_PAID;
+
+    for (const owner of owners) {
+      const dedupeKey = isPaid
+        ? `ORDER_PAID:${input.orderNumber}`
+        : `PAYMENT_NEEDS_ATTENTION:${input.paymentId}`;
+      const amountDetails = `Expected Rp${input.expectedAmount.toLocaleString("id-ID")}, received Rp${input.receivedAmount.toLocaleString("id-ID")}.`;
+      await prisma.notificationLog.upsert({
+        where: { recipientKey_dedupeKey: { recipientKey: `owner:${owner.id}`, dedupeKey } },
+        update: {},
+        create: {
+          recipientKey: `owner:${owner.id}`,
+          type: input.type,
+          dedupeKey,
+          status: NotificationStatus.SENT,
+          sentAt: now,
+          attemptCount: 1,
+          payload: {
+            title: isPaid ? `Order Verified: #${input.orderNumber}` : "Payment Needs Attention",
+            body: isPaid
+              ? `Order #${input.orderNumber} payment is confirmed. ${amountDetails}`
+              : `Payment for order #${input.orderNumber} does not match the order total. ${amountDetails}`,
+          },
+        },
+      });
+    }
+  },
+
   async listNotifications(): Promise<TelegramNotificationDTO[]> {
     const rows = await prisma.notificationLog.findMany({
       orderBy: { createdAt: "desc" },
