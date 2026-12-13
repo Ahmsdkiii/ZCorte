@@ -18,11 +18,6 @@ export async function createAddressAction(data: {
   postalCode: string;
   isDefault?: boolean;
 }): Promise<AccountActionResult> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required" };
-  }
-
   if (!data.recipientName || data.recipientName.length < 2) {
     return { success: false, error: "Recipient name is required" };
   }
@@ -40,6 +35,7 @@ export async function createAddressAction(data: {
   }
 
   try {
+    const session = await requireUser();
     const count = await prisma.address.count({
       where: { userId: session.userId },
     });
@@ -75,12 +71,8 @@ export async function createAddressAction(data: {
 }
 
 export async function setDefaultAddressAction(addressId: string): Promise<AccountActionResult> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
+    const session = await requireUser();
     const address = await prisma.address.findUnique({
       where: { id: addressId },
     });
@@ -108,12 +100,8 @@ export async function setDefaultAddressAction(addressId: string): Promise<Accoun
 }
 
 export async function deleteAddressAction(addressId: string): Promise<AccountActionResult> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
+    const session = await requireUser();
     const address = await prisma.address.findUnique({
       where: { id: addressId },
     });
