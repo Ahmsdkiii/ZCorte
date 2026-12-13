@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { Product } from "@/models/types/product";
 import { AccordionItem } from "@/components/molecules/AccordionItem";

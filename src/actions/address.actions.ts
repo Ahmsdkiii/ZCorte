@@ -3,10 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/server/db/prisma";
 import { requireUser } from "@/server/auth/guards";
+import { ID_PHONE_REGEX, ID_POSTAL_CODE_REGEX } from "@/lib/validation";
 import type { AccountActionResult } from "@/actions/account.actions";
-
-const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
-const POSTAL_REGEX = /^\d{5}$/;
 
 export async function createAddressAction(data: {
   recipientName: string;
@@ -26,7 +24,7 @@ export async function createAddressAction(data: {
   if (!data.recipientName || data.recipientName.length < 2) {
     return { success: false, error: "Recipient name is required" };
   }
-  if (!PHONE_REGEX.test(data.phone.trim())) {
+  if (!ID_PHONE_REGEX.test(data.phone.trim())) {
     return { success: false, error: "Invalid Indonesian phone number format" };
   }
   if (!data.street || data.street.length < 5) {
@@ -35,7 +33,7 @@ export async function createAddressAction(data: {
   if (!data.city || !data.province) {
     return { success: false, error: "City and province are required" };
   }
-  if (!POSTAL_REGEX.test(data.postalCode.trim())) {
+  if (!ID_POSTAL_CODE_REGEX.test(data.postalCode.trim())) {
     return { success: false, error: "Postal code must be exactly 5 digits" };
   }
 

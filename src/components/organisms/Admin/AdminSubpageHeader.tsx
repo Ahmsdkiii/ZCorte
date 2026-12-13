@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Bot, Boxes, FileClock, Settings } from "lucide-react";
 
 interface AdminSubpageHeaderProps {
-  activeSection: "inventory" | "settings" | "audit";
+  activeSection: "inventory" | "settings" | "audit" | "telegram";
   eyebrow: string;
   title: string;
   subtitle: string;

@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
-const POSTAL_CODE_REGEX = /^\d{5}$/;
+import { ID_PHONE_REGEX, ID_POSTAL_CODE_REGEX } from "@/lib/validation";
 
 const requiredTextSchema = (label: string) =>
   z
@@ -23,7 +21,7 @@ export const checkoutFormSchema = z
     phone: z
       .string({ message: "Phone number is required." })
       .trim()
-      .regex(PHONE_REGEX, "Enter a valid Indonesian mobile number."),
+      .regex(ID_PHONE_REGEX, "Enter a valid Indonesian mobile number."),
     street: z
       .string({ message: "Street address is required." })
       .trim()
@@ -35,7 +33,7 @@ export const checkoutFormSchema = z
     postalCode: z
       .string({ message: "Postal code is required." })
       .trim()
-      .regex(POSTAL_CODE_REGEX, "Postal code must be exactly 5 digits."),
+      .regex(ID_POSTAL_CODE_REGEX, "Postal code must be exactly 5 digits."),
     notes: z.string().trim().max(250, "Notes must be at most 250 characters.").optional(),
   })
   .strict();

@@ -51,89 +51,62 @@ export interface ProductFilterCriteria {
   sort?: ProductSortOption;
 }
 
+const PRODUCT_COMPARATORS: Record<ProductSortOption, (a: Product, b: Product) => number> = {
+  "price-asc": (a, b) => a.price - b.price,
+  "price-desc": (a, b) => b.price - a.price,
+  "name-asc": (a, b) => a.name.localeCompare(b.name),
+  featured: (a, b) => (a.featured === b.featured ? 0 : a.featured ? -1 : 1),
+};
+
+function resolvePriceBounds(criteria: ProductFilterCriteria): { min: number; max: number } {
+  const { pricePreset = "all", minPrice, maxPrice } = criteria;
+  const preset =
+    pricePreset !== "all" ? PRICE_RANGE_PRESETS.find((p) => p.id === pricePreset) : undefined;
+
+  const min =
+    typeof minPrice === "number" && !Number.isNaN(minPrice) ? minPrice : (preset?.minPrice ?? 0);
+  const max =
+    typeof maxPrice === "number" && !Number.isNaN(maxPrice)
+      ? maxPrice
+      : (preset?.maxPrice ?? Infinity);
+
+  return { min, max };
+}
+
+function matchesSearchQuery(product: Product, normalizedQuery: string): boolean {
+  if (!normalizedQuery) return true;
+  return (
+    product.name.toLowerCase().includes(normalizedQuery) ||
+    product.description.toLowerCase().includes(normalizedQuery)
+  );
+}
+
+function matchesProductCriteria(
+  product: Product,
+  criteria: ProductFilterCriteria,
+  bounds: { min: number; max: number },
+  normalizedQuery: string
+): boolean {
+  const { collection = "all", category = "all", size = "all", color = "all" } = criteria;
+  if (collection !== "all" && product.collection !== collection) return false;
+  if (category !== "all" && product.category !== category) return false;
+  if (size !== "all" && !product.sizes.includes(size)) return false;
+  if (color !== "all" && !product.colors.some((c) => c.id === color)) return false;
+  if (product.price < bounds.min || product.price > bounds.max) return false;
+  return matchesSearchQuery(product, normalizedQuery);
+}
+
 export function filterAndSortProducts(
   products: Product[],
   criteria: ProductFilterCriteria
 ): Product[] {
-  const {
-    collection = "all",
-    category = "all",
-    size = "all",
-    color = "all",
-    pricePreset = "all",
-    minPrice,
-    maxPrice,
-    searchQuery = "",
-    sort = "featured",
-  } = criteria;
+  const normalizedQuery = (criteria.searchQuery ?? "").trim().toLowerCase();
+  const bounds = resolvePriceBounds(criteria);
+  const comparator = PRODUCT_COMPARATORS[criteria.sort ?? "featured"];
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const preset =
-    pricePreset !== "all" ? PRICE_RANGE_PRESETS.find((p) => p.id === pricePreset) : undefined;
-
-  const effectiveMinPrice =
-    typeof minPrice === "number" && !Number.isNaN(minPrice)
-      ? minPrice
-      : preset
-        ? preset.minPrice
-        : 0;
-
-  const effectiveMaxPrice =
-    typeof maxPrice === "number" && !Number.isNaN(maxPrice)
-      ? maxPrice
-      : preset
-        ? preset.maxPrice
-        : Infinity;
-
-  const filtered = products.filter((product) => {
-    if (collection !== "all" && product.collection !== collection) {
-      return false;
-    }
-
-    if (category !== "all" && product.category !== category) {
-      return false;
-    }
-
-    if (size !== "all" && !product.sizes.includes(size)) {
-      return false;
-    }
-
-    if (color !== "all" && !product.colors.some((c) => c.id === color)) {
-      return false;
-    }
-
-    if (product.price < effectiveMinPrice || product.price > effectiveMaxPrice) {
-      return false;
-    }
-
-    if (normalizedQuery) {
-      const matchName = product.name.toLowerCase().includes(normalizedQuery);
-      const matchDesc = product.description.toLowerCase().includes(normalizedQuery);
-      if (!matchName && !matchDesc) {
-        return false;
-      }
-    }
-
-    return true;
-  });
-
-  return filtered.toSorted((a, b) => {
-    switch (sort) {
-      case "price-asc":
-        return a.price - b.price;
-      case "price-desc":
-        return b.price - a.price;
-      case "name-asc":
-        return a.name.localeCompare(b.name);
-      case "featured":
-      default:
-        if (a.featured === b.featured) {
-          return 0;
-        }
-        return a.featured ? -1 : 1;
-    }
-  });
+  return products
+    .filter((product) => matchesProductCriteria(product, criteria, bounds, normalizedQuery))
+    .toSorted(comparator);
 }
 
 export function getProductColor(product: Product, colorId?: ProductColorId): ProductColorVariant {

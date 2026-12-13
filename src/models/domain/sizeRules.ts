@@ -90,6 +90,81 @@ function computeBaseSizeIndex(
   return bestIdx;
 }
 
+function isWithinSupportedBounds(heightCm: number, weightKg: number): boolean {
+  if (!Number.isFinite(heightCm) || !Number.isFinite(weightKg)) return false;
+  return (
+    heightCm >= HEIGHT_MIN_CM &&
+    heightCm <= HEIGHT_MAX_CM &&
+    weightKg >= WEIGHT_MIN_KG &&
+    weightKg <= WEIGHT_MAX_KG
+  );
+}
+
+function resolveTargetSizeIndex(
+  baseIdx: number,
+  weightKg: number,
+  fitPreference: FitPreference,
+  chart: readonly SizeChartBand[]
+): number {
+  if (fitPreference === "relaxed") {
+    return clampIndex(baseIdx + 1, chart.length);
+  }
+  if (fitPreference !== "slim" || baseIdx === 0) {
+    return baseIdx;
+  }
+  const currentBand = chart[baseIdx];
+  const isNearLowerEdge =
+    currentBand !== undefined && weightKg <= (currentBand.minWeight + currentBand.maxWeight) / 2;
+  return isNearLowerEdge ? clampIndex(baseIdx - 1, chart.length) : baseIdx;
+}
+
+function resolveAlternativeSize(
+  targetIdx: number,
+  recommendedSize: ProductSize,
+  fitPreference: FitPreference,
+  chart: readonly SizeChartBand[]
+): ProductSize | null {
+  let altIdx = targetIdx < chart.length - 1 ? targetIdx + 1 : Math.max(0, targetIdx - 1);
+  if (fitPreference === "slim") {
+    altIdx = clampIndex(targetIdx + 1, chart.length);
+  } else if (fitPreference === "relaxed" && targetIdx > 0) {
+    altIdx = clampIndex(targetIdx - 1, chart.length);
+  }
+  const altBand = chart[altIdx];
+  return altBand && altBand.size !== recommendedSize ? altBand.size : null;
+}
+
+const FIT_LABELS: Record<FitPreference, string> = {
+  slim: "a closer, tailored silhouette",
+  regular: "a balanced everyday fit",
+  relaxed: "extra room and drape",
+};
+
+function buildRecommendationMessage(params: {
+  recommendedSize: ProductSize;
+  alternativeSize: ProductSize | null;
+  isRecommendedInStock: boolean;
+  isAlternativeInStock: boolean;
+  fitPreference: FitPreference;
+}): string {
+  const {
+    recommendedSize,
+    alternativeSize,
+    isRecommendedInStock,
+    isAlternativeInStock,
+    fitPreference,
+  } = params;
+  const fitLabel = FIT_LABELS[fitPreference];
+
+  if (isRecommendedInStock) {
+    return `Size ${recommendedSize} is recommended for ${fitLabel}.`;
+  }
+  if (alternativeSize && isAlternativeInStock) {
+    return `Size ${recommendedSize} is currently out of stock. Size ${alternativeSize} is available as an alternative.`;
+  }
+  return `Size ${recommendedSize} is recommended for ${fitLabel}, though this colorway is currently out of stock in ${recommendedSize}.`;
+}
+
 export function recommendSize(input: SizeRecommendationInput): SizeRecommendationResult {
   const {
     heightCm,
@@ -113,14 +188,7 @@ export function recommendSize(input: SizeRecommendationInput): SizeRecommendatio
     };
   }
 
-  if (
-    !Number.isFinite(heightCm) ||
-    !Number.isFinite(weightKg) ||
-    heightCm < HEIGHT_MIN_CM ||
-    heightCm > HEIGHT_MAX_CM ||
-    weightKg < WEIGHT_MIN_KG ||
-    weightKg > WEIGHT_MAX_KG
-  ) {
+  if (!isWithinSupportedBounds(heightCm, weightKg)) {
     return {
       kind: "out_of_range",
       recommendedSize: null,
@@ -137,48 +205,17 @@ export function recommendSize(input: SizeRecommendationInput): SizeRecommendatio
   const chartToUse = activeChart.length > 0 ? activeChart : DEFAULT_SIZE_CHART;
 
   const baseIdx = computeBaseSizeIndex(heightCm, weightKg, chartToUse);
-  let targetIdx = baseIdx;
-  if (fitPreference === "relaxed") {
-    targetIdx = clampIndex(baseIdx + 1, chartToUse.length);
-  } else if (fitPreference === "slim" && baseIdx > 0) {
-    const currentBand = chartToUse[baseIdx];
-    const isNearLowerEdge =
-      currentBand !== undefined && weightKg <= (currentBand.minWeight + currentBand.maxWeight) / 2;
-    if (isNearLowerEdge) {
-      targetIdx = clampIndex(baseIdx - 1, chartToUse.length);
-    }
-  }
-
-  const recommendedBand = chartToUse[targetIdx] ?? chartToUse[0];
-  const recommendedSize = recommendedBand?.size ?? orderedSizes[0] ?? "M";
-
-  const altIdx =
-    fitPreference === "slim"
-      ? clampIndex(targetIdx + 1, chartToUse.length)
-      : targetIdx > 0 && fitPreference === "relaxed"
-        ? clampIndex(targetIdx - 1, chartToUse.length)
-        : targetIdx < chartToUse.length - 1
-          ? targetIdx + 1
-          : Math.max(0, targetIdx - 1);
-
-  const altBand = chartToUse[altIdx];
-  const alternativeSize = altBand && altBand.size !== recommendedSize ? altBand.size : null;
+  const targetIdx = resolveTargetSizeIndex(baseIdx, weightKg, fitPreference, chartToUse);
+  const recommendedSize = chartToUse[targetIdx]?.size ?? orderedSizes[0] ?? "M";
+  const alternativeSize = resolveAlternativeSize(
+    targetIdx,
+    recommendedSize,
+    fitPreference,
+    chartToUse
+  );
 
   const isRecommendedInStock = checkSizeInStock(recommendedSize, availableSizes, stockBySize);
   const isAlternativeInStock = checkSizeInStock(alternativeSize, availableSizes, stockBySize);
-
-  const fitLabel =
-    fitPreference === "slim"
-      ? "a closer, tailored silhouette"
-      : fitPreference === "relaxed"
-        ? "extra room and drape"
-        : "a balanced everyday fit";
-
-  const message = isRecommendedInStock
-    ? `Size ${recommendedSize} is recommended for ${fitLabel}.`
-    : alternativeSize && isAlternativeInStock
-      ? `Size ${recommendedSize} is currently out of stock. Size ${alternativeSize} is available as an alternative.`
-      : `Size ${recommendedSize} is recommended for ${fitLabel}, though this colorway is currently out of stock in ${recommendedSize}.`;
 
   return {
     kind: "recommended",
@@ -186,7 +223,13 @@ export function recommendSize(input: SizeRecommendationInput): SizeRecommendatio
     alternativeSize,
     isRecommendedInStock,
     isAlternativeInStock,
-    message,
+    message: buildRecommendationMessage({
+      recommendedSize,
+      alternativeSize,
+      isRecommendedInStock,
+      isAlternativeInStock,
+      fitPreference,
+    }),
     disclaimer: SMART_SIZE_DISCLAIMER,
   };
 }

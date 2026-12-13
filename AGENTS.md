@@ -364,3 +364,22 @@ Project ini dikerjakan oleh **3 developer** secara paralel setelah Foundation P1
 3. **Patuhi protokol Prisma migration:** Satu PR maksimal satu migration baru, wajib rebase terhadap `origin/develop` sebelum menjalankan `prisma migrate dev`, dan dilarang keras mengedit migration yang sudah di-merge (termasuk lewat `git stash apply`). Gunakan _forward migration_ baru untuk koreksi skema pasca-merge.
 4. **Gunakan registry slug resmi:** Selalu pakai slug pada `docs/features/README.md` agar tidak tercipta dua dokumen fitur untuk satu kebutuhan yang sama.
 5. **SOP Review Branch Rekan:** Saat me-review branch PR rekan, jangan mengedit atau meng-commit langsung di branch rekan tanpa izin, dan jangan me-merge PR di GitHub sebelum status check CI (`Quality Gate`) hijau. Perbaikan pasca-merge wajib dilakukan di branch `fix/*` yang dibuat dari `develop` terbaru.
+
+## 18. Rubrik Auto-Grader Lomba Clean Code (INFORMIND FEST Vol. II)
+
+Seluruh perubahan kode wajib mematuhi ketentuan resmi **DevTalks by INFORMIND FEST Vol. II** (bobot Audit Mesin 40% = 100 poin, Wawancara Juri 60%):
+
+1. **Code Duplication / DRY (20 poin — bobot tertinggi):** Dilarang menyalin-tempel blok logika/markup berulang; pusatkan regex, konstanta, helper, dan komponen UI bersama (target duplikasi ≤ 3%).
+2. **Cyclomatic Complexity (15 poin):** Pecah fungsi bercabang kompleks menjadi helper kecil (`CC` target ≤ 10–12 per fungsi); utamakan lookup map/table daripada rantai `if/else` panjang.
+3. **Architecture & Coupling (15 poin):** Pertahankan pemisahan ketat MVVM + Service–Repository tanpa circular import dan tanpa pelanggaran `no-restricted-imports`.
+4. **Function Size (10 poin):** Jaga fungsi/komponen tetap proporsional (target praktis ≤ 40–50 baris untuk helper logic, ≤ 250 baris per file).
+5. **Nesting Depth (10 poin):** Pertahankan kedalaman alur kontrol ≤ 3 tingkat menggunakan _early return_ dan guard clause; pecah JSX bersarang dalam menjadi sub-komponen.
+6. **Web Quality — HTML & CSS (10 poin):** Gunakan HTML5 semantik, `next/image` (tanpa raw `<img>`), `<button type="button|submit">`, label aksesibel, dan `cn(...)` untuk penggabungan kelas Tailwind.
+7. **Dead / Unused Code (5 poin):** Nol unused imports, unused exports, `console.log`, dan kode mati.
+8. **Aturan Spesifik React / Next.js (15 poin):**
+   - **Pecah God Component:** Hindari komponen raksasa (> 250 baris); ekstrak sub-komponen berdasarkan tanggung jawab yang jelas.
+   - **Batasi Tumpukan Hooks:** Hindari menumpuk terlalu banyak `useState`/`useEffect` pada satu komponen/hook (target ≤ 8 hook; kelompokkan state terkait atau pecah per domain).
+9. **Integritas & Anti-Diskualifikasi (§7.2 & §10.2):**
+   - **DILARANG KERAS** memakai `eslint-disable` (global maupun per-file), `@ts-ignore`, atau memanipulasi linter/auto-grader.
+   - Repository wajib lolos instalasi & build (`npm install && npm run build` / `pnpm build`), memiliki `.nvmrc` + `engines.node`, `README.md` di root, serta `.gitignore` mengecualikan `node_modules/`, `vendor/`, `dist/`, `.next/`, `.nuxt/`, dan `.env`.
+   - Patuhi **Code Freeze** pada babak final (hanya refactoring kebersihan kode, tanpa fitur baru).

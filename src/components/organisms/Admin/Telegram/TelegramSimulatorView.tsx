@@ -1,10 +1,9 @@
 "use client";
 
 import type { FC } from "react";
-import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
 import type { TelegramSimulatorInitialDataDTO } from "@/models/types/telegram";
 import { useTelegramSimulatorViewModel } from "@/hooks/useTelegramSimulatorViewModel";
+import { AdminSubpageHeader } from "@/components/organisms/Admin/AdminSubpageHeader";
 import { TelegramCommandConsole } from "@/components/organisms/Admin/Telegram/TelegramCommandConsole";
 import { TelegramNotificationInbox } from "@/components/organisms/Admin/Telegram/TelegramNotificationInbox";
 
@@ -32,28 +31,12 @@ export const TelegramSimulatorView: FC<TelegramSimulatorViewProps> = ({ initialD
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      {/* TOP BAR */}
-      <header className="sticky top-0 z-20 border-b border-line bg-surface-raised/90 px-4 py-4 backdrop-blur-sm sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-muted hover:text-ink"
-            >
-              <ArrowLeft size={13} />
-              <span>Back to Command Center</span>
-            </Link>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight uppercase text-ink">
-              Telegram Business Assistant Simulator
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2 border border-line bg-surface px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase text-ink">
-            <ShieldCheck size={13} className="text-status-success" />
-            <span>{initialData.ownerName}</span>
-          </div>
-        </div>
-      </header>
+      <AdminSubpageHeader
+        activeSection="telegram"
+        eyebrow={`FR-041 / OWNER SESSION — ${initialData.ownerName}`}
+        title="Telegram Business Assistant Simulator"
+        subtitle="Run read-only monitoring commands (/sales_today, /summary, /low_stock, /recent_orders) and inspect idempotent notification logs."
+      />
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-8 sm:px-8">
         {statusMessage && (

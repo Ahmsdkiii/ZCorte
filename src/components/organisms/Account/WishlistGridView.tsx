@@ -17,21 +17,21 @@ interface WishlistGridViewProps {
   initialItems: WishlistItemDTO[];
 }
 
+function findInStockSize(product: Product, colorId: ProductColorId): ProductSize | null {
+  return product.sizes.find((size) => getProductStock(product, colorId, size) > 0) ?? null;
+}
+
 function findFirstAvailableVariant(
   product: Product
 ): { colorId: ProductColorId; size: ProductSize | null } | null {
+  const isOneSizeProduct = product.sizes.length === 0;
   for (const color of product.colors) {
-    if (product.sizes.length === 0) {
-      if (getProductStock(product, color.id, null) > 0) {
-        return { colorId: color.id, size: null };
-      }
-    } else {
-      for (const size of product.sizes) {
-        if (getProductStock(product, color.id, size) > 0) {
-          return { colorId: color.id, size };
-        }
-      }
+    if (isOneSizeProduct) {
+      if (getProductStock(product, color.id, null) > 0) return { colorId: color.id, size: null };
+      continue;
     }
+    const size = findInStockSize(product, color.id);
+    if (size) return { colorId: color.id, size };
   }
   return null;
 }

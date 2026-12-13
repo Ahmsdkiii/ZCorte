@@ -5,12 +5,67 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loginAction, registerAction } from "@/actions/auth.actions";
 import { notify } from "@/lib/notify";
 
+interface AuthFormState {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+}
+
+async function submitAuthRequest(
+  mode: "login" | "register",
+  form: AuthFormState,
+  callbackUrl: string
+) {
+  if (mode === "login") {
+    const res = await loginAction({ email: form.email, password: form.password });
+    if (!res.success) {
+      return {
+        ok: false as const,
+        title: "Sign In Failed",
+        message: res.message ?? "Authentication failed.",
+        fieldErrors: res.fieldErrors,
+      };
+    }
+    const destination = res.user?.role === "OWNER" && callbackUrl === "/" ? "/admin" : callbackUrl;
+    return {
+      ok: true as const,
+      title: "Welcome Back",
+      message: "You are now signed in to ZCorté.",
+      destination,
+    };
+  }
+
+  const res = await registerAction({
+    name: form.name,
+    email: form.email,
+    phone: form.phone,
+    password: form.password,
+    confirmPassword: form.confirmPassword,
+  });
+  if (!res.success) {
+    return {
+      ok: false as const,
+      title: "Registration Failed",
+      message: res.message ?? "Registration failed.",
+      fieldErrors: res.fieldErrors,
+    };
+  }
+  return {
+    ok: true as const,
+    title: "Account Created",
+    message: "Welcome to ZCorté.",
+    destination: callbackUrl,
+  };
+}
+
 export function useAuthViewModel(mode: "login" | "register") {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/";
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<AuthFormState>({
     name: "",
     email: "",
     phone: "",
@@ -59,49 +114,16 @@ export function useAuthViewModel(mode: "login" | "register") {
       setFieldErrors({});
 
       try {
-        if (mode === "login") {
-          const res = await loginAction({
-            email: form.email,
-            password: form.password,
-          });
-
-          if (!res.success) {
-            const msg = res.message ?? "Authentication failed.";
-            setErrorMessage(msg);
-            notify.error("Sign In Failed", msg);
-            if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-            setIsSubmitting(false);
-            return;
-          }
-
-          notify.success("Welcome Back", "You are now signed in to ZCorté.");
-          // If owner login and no specific callbackUrl, redirect to /admin
-          const destination =
-            res.user?.role === "OWNER" && callbackUrl === "/" ? "/admin" : callbackUrl;
-          router.push(destination);
-          router.refresh();
-        } else {
-          const res = await registerAction({
-            name: form.name,
-            email: form.email,
-            phone: form.phone,
-            password: form.password,
-            confirmPassword: form.confirmPassword,
-          });
-
-          if (!res.success) {
-            const msg = res.message ?? "Registration failed.";
-            setErrorMessage(msg);
-            notify.error("Registration Failed", msg);
-            if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-            setIsSubmitting(false);
-            return;
-          }
-
-          notify.success("Account Created", "Welcome to ZCorté.");
-          router.push(callbackUrl);
-          router.refresh();
+        const outcome = await submitAuthRequest(mode, form, callbackUrl);
+        if (!outcome.ok) {
+          setErrorMessage(outcome.message);
+          notify.error(outcome.title, outcome.message);
+          if (outcome.fieldErrors) setFieldErrors(outcome.fieldErrors);
+          return;
         }
+        notify.success(outcome.title, outcome.message);
+        router.push(outcome.destination);
+        router.refresh();
       } catch (err) {
         const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
         setErrorMessage(msg);

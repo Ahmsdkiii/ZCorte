@@ -21,40 +21,43 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
   const [isSavingOps, startOpsTransition] = useTransition();
   const [isSavingStory, startStoryTransition] = useTransition();
 
-  const [standardRate, setStandardRate] = useState(String(initialData.operational.standardRate));
-  const [expressRate, setExpressRate] = useState(String(initialData.operational.expressRate));
-  const [lowThreshold, setLowThreshold] = useState(
-    String(initialData.operational.defaultLowStockThreshold)
-  );
+  const [opsForm, setOpsForm] = useState({
+    standardRate: String(initialData.operational.standardRate),
+    expressRate: String(initialData.operational.expressRate),
+    lowThreshold: String(initialData.operational.defaultLowStockThreshold),
+  });
 
-  const [headline, setHeadline] = useState(initialData.brandStory.headline);
-  const [story, setStory] = useState(initialData.brandStory.story);
-  const [processText, setProcessText] = useState(initialData.brandStory.process);
-  const [makers, setMakers] = useState(initialData.brandStory.materialsAndMakers);
+  const [storyForm, setStoryForm] = useState({
+    headline: initialData.brandStory.headline,
+    story: initialData.brandStory.story,
+    processText: initialData.brandStory.process,
+    makers: initialData.brandStory.materialsAndMakers,
+  });
 
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string | null; error: string | null }>({
+    message: null,
+    error: null,
+  });
 
   const handleSaveOperational = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage(null);
-    setError(null);
+    setFeedback({ message: null, error: null });
 
     startOpsTransition(async () => {
       const result = await updateOperationalSettingsAction({
-        standardRate: Number.parseInt(standardRate, 10) || 0,
-        expressRate: Number.parseInt(expressRate, 10) || 0,
-        defaultLowStockThreshold: Number.parseInt(lowThreshold, 10) || 0,
+        standardRate: Number.parseInt(opsForm.standardRate, 10) || 0,
+        expressRate: Number.parseInt(opsForm.expressRate, 10) || 0,
+        defaultLowStockThreshold: Number.parseInt(opsForm.lowThreshold, 10) || 0,
       });
 
       if (result.success) {
         const msg = result.message || "Operational settings saved.";
-        setMessage(msg);
+        setFeedback({ message: msg, error: null });
         notify.success("Settings Saved", msg);
         router.refresh();
       } else {
         const msg = result.error || "Failed to save settings.";
-        setError(msg);
+        setFeedback({ message: null, error: msg });
         notify.error("Save Failed", msg);
       }
     });
@@ -62,25 +65,24 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
 
   const handleSaveBrandStory = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage(null);
-    setError(null);
+    setFeedback({ message: null, error: null });
 
     startStoryTransition(async () => {
       const result = await updateBrandStoryAction({
-        headline,
-        story,
-        process: processText,
-        materialsAndMakers: makers,
+        headline: storyForm.headline,
+        story: storyForm.story,
+        process: storyForm.processText,
+        materialsAndMakers: storyForm.makers,
       });
 
       if (result.success) {
         const msg = result.message || "Brand Story updated.";
-        setMessage(msg);
+        setFeedback({ message: msg, error: null });
         notify.success("Brand Story Published", msg);
         router.refresh();
       } else {
         const msg = result.error || "Failed to save Brand Story.";
-        setError(msg);
+        setFeedback({ message: null, error: msg });
         notify.error("Publish Failed", msg);
       }
     });
@@ -96,20 +98,20 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
       />
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-8">
-        {message && (
+        {feedback.message && (
           <div
             role="status"
             className="border border-status-success/40 bg-emerald-50 px-4 py-3 text-xs text-status-success"
           >
-            {message}
+            {feedback.message}
           </div>
         )}
-        {error && (
+        {feedback.error && (
           <div
             role="alert"
             className="border border-status-error/40 bg-red-50 px-4 py-3 text-xs text-status-error"
           >
-            {error}
+            {feedback.error}
           </div>
         )}
 
@@ -136,8 +138,8 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
                 id="rate-standard"
                 type="number"
                 min={0}
-                value={standardRate}
-                onChange={(e) => setStandardRate(e.target.value)}
+                value={opsForm.standardRate}
+                onChange={(e) => setOpsForm((prev) => ({ ...prev, standardRate: e.target.value }))}
                 className="w-full border border-control bg-surface px-3 py-2 text-xs"
               />
             </div>
@@ -152,8 +154,8 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
                 id="rate-express"
                 type="number"
                 min={0}
-                value={expressRate}
-                onChange={(e) => setExpressRate(e.target.value)}
+                value={opsForm.expressRate}
+                onChange={(e) => setOpsForm((prev) => ({ ...prev, expressRate: e.target.value }))}
                 className="w-full border border-control bg-surface px-3 py-2 text-xs"
               />
             </div>
@@ -168,8 +170,8 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
                 id="low-threshold"
                 type="number"
                 min={0}
-                value={lowThreshold}
-                onChange={(e) => setLowThreshold(e.target.value)}
+                value={opsForm.lowThreshold}
+                onChange={(e) => setOpsForm((prev) => ({ ...prev, lowThreshold: e.target.value }))}
                 className="w-full border border-control bg-surface px-3 py-2 text-xs"
               />
             </div>
@@ -187,14 +189,14 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
         </form>
 
         <BrandStoryEditorForm
-          headline={headline}
-          setHeadline={setHeadline}
-          story={story}
-          setStory={setStory}
-          processText={processText}
-          setProcessText={setProcessText}
-          makers={makers}
-          setMakers={setMakers}
+          headline={storyForm.headline}
+          setHeadline={(headline) => setStoryForm((prev) => ({ ...prev, headline }))}
+          story={storyForm.story}
+          setStory={(story) => setStoryForm((prev) => ({ ...prev, story }))}
+          processText={storyForm.processText}
+          setProcessText={(processText) => setStoryForm((prev) => ({ ...prev, processText }))}
+          makers={storyForm.makers}
+          setMakers={(makers) => setStoryForm((prev) => ({ ...prev, makers }))}
           isSaving={isSavingStory}
           onSubmit={handleSaveBrandStory}
         />

@@ -3,8 +3,9 @@
 import bcrypt from "bcryptjs";
 import { AuthError } from "next-auth";
 import { Role } from "@prisma/client";
-import { signIn, signOut, auth } from "@/auth";
+import { signIn, signOut } from "@/auth";
 import { prisma } from "@/server/db/prisma";
+import { ID_PHONE_REGEX } from "@/lib/validation";
 import { isAppError } from "@/server/lib/errors";
 import {
   assertAuthRateLimit,
@@ -12,7 +13,7 @@ import {
   resetAuthRateLimit,
 } from "@/server/lib/rate-limit";
 
-export interface AuthActionResult {
+interface AuthActionResult {
   success: boolean;
   message?: string;
   fieldErrors?: Record<string, string>;
@@ -23,8 +24,6 @@ export interface AuthActionResult {
     role: Role;
   };
 }
-
-const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
 
 export async function loginAction(formData: {
   email: string;
@@ -127,7 +126,7 @@ export async function registerAction(formData: {
 
   if (!phone) {
     fieldErrors.phone = "Phone number is required.";
-  } else if (!PHONE_REGEX.test(phone)) {
+  } else if (!ID_PHONE_REGEX.test(phone)) {
     fieldErrors.phone =
       "Enter a valid Indonesian mobile number (e.g. +628123456789 or 08123456789).";
   }
@@ -208,8 +207,4 @@ export async function registerAction(formData: {
 
 export async function logoutAction() {
   await signOut({ redirect: false });
-}
-
-export async function getCurrentUserAction() {
-  return auth();
 }

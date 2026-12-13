@@ -25,23 +25,24 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 ## Daftar Script
 
-| Command                       | Fungsi                                                                 | Status            |
-| ----------------------------- | ---------------------------------------------------------------------- | ----------------- |
-| `pnpm dev`                    | Jalankan server development (`next dev --turbopack`)                   | Aktif             |
-| `pnpm build`                  | Generate Prisma Client + build production (`next build`)               | Aktif             |
-| `pnpm start`                  | Jalankan hasil build production                                        | Aktif             |
-| `pnpm lint`                   | Pemeriksaan ESLint (`@next/next` + `@typescript-eslint` + batas layer) | Aktif             |
-| `pnpm lint:fix`               | Perbaiki issue ESLint otomatis bila memungkinkan                       | Aktif             |
-| `pnpm format:check`           | Cek konsistensi format Prettier                                        | Aktif             |
-| `pnpm format:write`           | Format seluruh file dengan Prettier                                    | Aktif             |
-| `pnpm typecheck`              | Generate Prisma Client + type-check TypeScript (`tsc --noEmit`)        | Aktif             |
-| `pnpm check`                  | Gabungan `lint` + `format:check` + `typecheck`                         | Aktif             |
-| `pnpm db:generate`            | Generate Prisma Client dari `prisma/schema.prisma`                     | Aktif             |
-| `pnpm db:migrate`             | Jalankan migrasi Prisma dev ke PostgreSQL                              | Aktif             |
-| `pnpm db:seed`                | Jalankan bootstrap seed idempoten ke PostgreSQL                        | Aktif             |
-| `pnpm db:studio`              | Buka GUI Prisma Studio untuk inspeksi tabel database                   | Aktif             |
-| `pnpm test` / `pnpm test:e2e` | Vitest (unit/integrasi) & Playwright (E2E/a11y)                        | Ditambahkan di P1 |
-| `pnpm jscpd` / `pnpm knip`    | Deteksi duplikasi (<= 3%) & dead code                                  | Ditambahkan di P1 |
+| Command                    | Fungsi                                                                 | Status            |
+| -------------------------- | ---------------------------------------------------------------------- | ----------------- |
+| `pnpm dev`                 | Jalankan server development (`next dev --turbopack`)                   | Aktif             |
+| `pnpm build`               | Generate Prisma Client + build production (`next build`)               | Aktif             |
+| `pnpm start`               | Jalankan hasil build production                                        | Aktif             |
+| `pnpm lint`                | Pemeriksaan ESLint (`@next/next` + `@typescript-eslint` + batas layer) | Aktif             |
+| `pnpm lint:fix`            | Perbaiki issue ESLint otomatis bila memungkinkan                       | Aktif             |
+| `pnpm format:check`        | Cek konsistensi format Prettier                                        | Aktif             |
+| `pnpm format:write`        | Format seluruh file dengan Prettier                                    | Aktif             |
+| `pnpm typecheck`           | Generate Prisma Client + type-check TypeScript (`tsc --noEmit`)        | Aktif             |
+| `pnpm check`               | Gabungan `lint` + `format:check` + `typecheck`                         | Aktif             |
+| `pnpm db:generate`         | Generate Prisma Client dari `prisma/schema.prisma`                     | Aktif             |
+| `pnpm db:migrate`          | Jalankan migrasi Prisma dev ke PostgreSQL                              | Aktif             |
+| `pnpm db:seed`             | Jalankan bootstrap seed idempoten ke PostgreSQL                        | Aktif             |
+| `pnpm db:studio`           | Buka GUI Prisma Studio untuk inspeksi tabel database                   | Aktif             |
+| `pnpm test`                | Vitest (unit & integration test)                                       | Aktif             |
+| `pnpm test:e2e`            | Playwright (E2E/a11y)                                                  | Ditambahkan di P1 |
+| `pnpm jscpd` / `pnpm knip` | Deteksi duplikasi (<= 3%) & dead code                                  | Ditambahkan di P1 |
 
 ## Mau Apa? Baca Ini
 

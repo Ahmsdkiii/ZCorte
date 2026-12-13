@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useCartViewModel } from "./useCartViewModel";
 import { notify } from "@/lib/notify";
+import { ID_PHONE_REGEX, ID_POSTAL_CODE_REGEX } from "@/lib/validation";
+import { SHIPPING_COSTS } from "@/models/domain/orderRules";
 import {
   CheckoutFormData,
   CheckoutFormErrors,
@@ -18,14 +20,14 @@ export const SHIPPING_METHODS: [ShippingMethodOption, ...ShippingMethodOption[]]
     id: "standard",
     label: "Standard Ground Dispatch",
     eta: "3–5 Business Days",
-    price: 0,
+    price: SHIPPING_COSTS.standard,
     description: "Complimentary tracked regional dispatch for all ZCorté apparel & equipment.",
   },
   {
     id: "express",
     label: "Express Priority Courier",
     eta: "1–2 Business Days",
-    price: 45000,
+    price: SHIPPING_COSTS.express,
     description: "Expedited air & priority urban courier with direct signature handoff.",
   },
 ];
@@ -63,9 +65,6 @@ const INITIAL_FORM: CheckoutFormData = {
   postalCode: "",
   notes: "",
 };
-
-const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
-const POSTAL_REGEX = /^\d{5}$/;
 
 export function useCheckoutViewModel() {
   const { items, subtotal, totalCount, updateQuantity, removeItem, clearCart } = useCartViewModel();
@@ -111,7 +110,7 @@ export function useCheckoutViewModel() {
     const cleanPhone = form.phone.trim().replace(/[\s-]/g, "");
     if (!cleanPhone) {
       nextErrors.phone = "Phone number is required for courier coordination.";
-    } else if (!PHONE_REGEX.test(cleanPhone)) {
+    } else if (!ID_PHONE_REGEX.test(cleanPhone)) {
       nextErrors.phone =
         "Enter a valid Indonesian mobile number (e.g. +628123456789 or 08123456789).";
     }
@@ -131,7 +130,7 @@ export function useCheckoutViewModel() {
     const cleanPostal = form.postalCode.trim();
     if (!cleanPostal) {
       nextErrors.postalCode = "Postal code is required.";
-    } else if (!POSTAL_REGEX.test(cleanPostal)) {
+    } else if (!ID_POSTAL_CODE_REGEX.test(cleanPostal)) {
       nextErrors.postalCode = "Postal code must be exactly 5 digits.";
     }
 
