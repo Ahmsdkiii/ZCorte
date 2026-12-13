@@ -19,6 +19,7 @@ import {
 } from "@/server/repositories/order.repository";
 import { inventoryService } from "@/server/services/inventory.service";
 import { orderLifecycleService } from "@/server/services/order-lifecycle.service";
+import { paymentService } from "@/server/services/payment.service";
 import { placeOrderInputSchema, type PlaceOrderInput } from "@/validators/checkout.schema";
 
 const MAX_PENDING_ORDERS = 3;
@@ -190,20 +191,49 @@ async function createOrderRecord(
       shippingMethod: input.shippingId,
       shippingAddress: toShippingAddress(input),
       expiresAt: new Date(now.getTime() + PENDING_ORDER_LIFETIME_MS),
-      paymentMethod: input.paymentMethod,
       items,
     },
     tx
   );
 }
 
+async function syncCheckoutCart(
+  userId: string,
+  items: NonNullable<PlaceOrderInput["cartItems"]>,
+  tx: TransactionClient
+): Promise<void> {
+  const seenVariantIds = new Set<string>();
+  for (const item of items) {
+    if (seenVariantIds.has(item.variantId)) {
+      throw new AppError("VALIDATION_ERROR", "Checkout contains duplicate product variants.");
+    }
+    seenVariantIds.add(item.variantId);
+
+    const variant = await cartRepository.findVariantForCart(item.variantId, tx);
+    if (!variant || variant.product.status !== ProductStatus.ACTIVE) {
+      throw new AppError("CONFLICT", "One or more checkout items are no longer available.");
+    }
+    if (item.quantity > variant.stock) {
+      throw new AppError("OUT_OF_STOCK", "Requested quantity exceeds available stock.");
+    }
+  }
+
+  const cart = await cartRepository.getOrCreateCartByUserId(userId, tx);
+  await cartRepository.clearItemsByUserId(userId, tx);
+  for (const item of items) {
+    await cartRepository.upsertItem(cart.id, item.variantId, item.quantity, tx);
+  }
+}
+
 async function createOrderInTransaction(
   userId: string,
   input: PlaceOrderInput,
   tx: TransactionClient
-): Promise<OrderResultRecord> {
+): Promise<PlaceOrderResult> {
   const existing = await findExistingOrderOrLock(userId, input.idempotencyKey, tx);
-  if (existing) return existing;
+  if (existing) return toPlaceOrderResult(existing);
+
+  if (input.cartItems) await syncCheckoutCart(userId, input.cartItems, tx);
 
   const cart = await getOrderableCart(userId, tx);
   const { items, totals } = calculateOrderTotals(input, cart);
@@ -211,7 +241,20 @@ async function createOrderInTransaction(
 
   await reserveOrderItems(userId, order.id, items, order.orderNumber, tx);
   await cartRepository.clearItemsByUserId(userId, tx);
-  return order;
+  const payment = await paymentService.createPendingPayment(tx, {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    method: input.paymentMethod,
+    amount: totals.total,
+  });
+
+  return {
+    orderNumber: order.orderNumber,
+    paymentInstruction: {
+      ...payment,
+      expiresAt: order.expiresAt.toISOString(),
+    },
+  };
 }
 
 export const orderService = {
@@ -225,8 +268,7 @@ export const orderService = {
     if (existing) return toPlaceOrderResult(existing);
 
     try {
-      const order = await withTransaction((tx) => createOrderInTransaction(userId, input, tx));
-      return toPlaceOrderResult(order);
+      return await withTransaction((tx) => createOrderInTransaction(userId, input, tx));
     } catch (error) {
       if (!isIdempotencyKeyUniqueViolation(error)) throw error;
 

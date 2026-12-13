@@ -14,12 +14,8 @@ export interface AccountActionResult<T = void> {
 }
 
 export async function getAccountDataAction(): Promise<AccountActionResult<CustomerAccountDataDTO>> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required" };
-  }
-
   try {
+    const session = await requireUser();
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
       include: {
@@ -91,11 +87,6 @@ export async function updateProfileAction(formData: {
   phone?: string;
   personalizationOptIn?: boolean;
 }): Promise<AccountActionResult> {
-  const session = await requireUser();
-  if (!session) {
-    return { success: false, error: "Authentication required" };
-  }
-
   const name = formData.name.trim();
   const phone = formData.phone?.trim() || null;
   const personalizationOptIn = Boolean(formData.personalizationOptIn);
@@ -108,6 +99,7 @@ export async function updateProfileAction(formData: {
   }
 
   try {
+    const session = await requireUser();
     await prisma.user.update({
       where: { id: session.userId },
       data: { name, phone, personalizationOptIn },

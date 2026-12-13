@@ -1,13 +1,6 @@
 import "server-only";
 
-import {
-  OrderActorType,
-  OrderStatus,
-  PaymentMethod,
-  PaymentStatus,
-  Prisma,
-  PrismaClient,
-} from "@prisma/client";
+import { OrderActorType, OrderStatus, Prisma, PrismaClient } from "@prisma/client";
 
 import { prisma } from "@/server/db/prisma";
 import type { TransactionClient } from "@/server/db/transaction";
@@ -19,7 +12,7 @@ const ORDER_RESULT_SELECT = {
   orderNumber: true,
   expiresAt: true,
   payments: {
-    orderBy: { createdAt: "desc" as const },
+    orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
     take: 1,
     select: { method: true, amount: true },
   },
@@ -45,7 +38,6 @@ export interface CreatePendingOrderInput {
   shippingMethod: string;
   shippingAddress: Prisma.InputJsonObject;
   expiresAt: Date;
-  paymentMethod: PaymentMethod;
   items: OrderItemSnapshotInput[];
 }
 
@@ -65,18 +57,6 @@ function toOrderItemCreateInput(
     quantity: item.quantity,
     variant: { connect: { id: item.variantId } },
     product: { connect: { id: item.productId } },
-  };
-}
-
-function toPaymentCreateInput(
-  input: CreatePendingOrderInput
-): Prisma.PaymentCreateWithoutOrderInput {
-  return {
-    method: input.paymentMethod,
-    provider: "simulated",
-    providerRef: `sim_${input.orderNumber}`,
-    status: PaymentStatus.PENDING,
-    amount: input.total,
   };
 }
 
@@ -138,7 +118,6 @@ export const orderRepository = {
         idempotencyKey: input.idempotencyKey,
         expiresAt: input.expiresAt,
         items: { create: input.items.map(toOrderItemCreateInput) },
-        payments: { create: toPaymentCreateInput(input) },
         statusHistory: { create: toInitialHistoryCreateInput(input.userId) },
       },
       select: ORDER_RESULT_SELECT,
@@ -156,7 +135,7 @@ export const orderRepository = {
     return prisma.order.findMany({
       where: {
         status: OrderStatus.PENDING_PAYMENT,
-        expiresAt: { lt: now },
+        expiresAt: { lte: now },
         ...(userId !== undefined ? { userId } : {}),
       },
       orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
@@ -191,20 +170,9 @@ export const orderRepository = {
       where: {
         id: orderId,
         status: OrderStatus.PENDING_PAYMENT,
-        expiresAt: { lt: now },
+        expiresAt: { lte: now },
       },
       data: { status: OrderStatus.EXPIRED },
-    });
-  },
-
-  async updatePendingPayments(
-    orderId: string,
-    status: "FAILED" | "EXPIRED",
-    tx: TransactionClient
-  ) {
-    return tx.payment.updateMany({
-      where: { orderId, status: PaymentStatus.PENDING },
-      data: { status },
     });
   },
 

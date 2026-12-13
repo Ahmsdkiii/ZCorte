@@ -1,11 +1,12 @@
 import "server-only";
 
-import { OrderActorType, OrderStatus, PaymentStatus } from "@prisma/client";
+import { OrderActorType, OrderStatus } from "@prisma/client";
 
 import { requireUser } from "@/server/auth/guards";
 import { withTransaction, type TransactionClient } from "@/server/db/transaction";
 import { AppError } from "@/server/lib/errors";
 import { orderRepository } from "@/server/repositories/order.repository";
+import { paymentRepository } from "@/server/repositories/payment.repository";
 import { inventoryService } from "@/server/services/inventory.service";
 import { cancelMyOrderInputSchema, type CancelMyOrderInput } from "@/validators/order.schema";
 
@@ -73,8 +74,8 @@ async function cancelOrderTransaction(
       throwOrderStateError(await orderRepository.findUserOrder(input.orderNumber, userId, tx));
     }
 
-    const payment = await orderRepository.updatePendingPayments(order.id, PaymentStatus.FAILED, tx);
-    if (payment.count === 0) {
+    await paymentRepository.failPendingPayments(order.id, tx);
+    if (!(await paymentRepository.hasPayments(order.id, tx))) {
       throw new AppError("INTERNAL_ERROR", "Pending order payment record is missing.");
     }
     await releaseOrderInventory(order.id, order.orderNumber, userId, reason, tx);
@@ -100,8 +101,8 @@ async function expireOneOrder(orderId: string, now: Date): Promise<boolean> {
 
     const order = await orderRepository.findOrderNumberById(orderId, tx);
     if (!order) throw new AppError("NOT_FOUND", "Order not found.");
-    const payment = await orderRepository.updatePendingPayments(orderId, PaymentStatus.EXPIRED, tx);
-    if (payment.count === 0) {
+    await paymentRepository.expireUnsettledPayments(orderId, tx);
+    if (!(await paymentRepository.hasPayments(orderId, tx))) {
       throw new AppError("INTERNAL_ERROR", "Pending order payment record is missing.");
     }
     await releaseOrderInventory(orderId, order.orderNumber, null, EXPIRY_REASON, tx);

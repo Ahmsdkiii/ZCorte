@@ -1,7 +1,10 @@
 /node_modules
+/vendor/
+/dist/
 /.pnp
 .pnp.js
 /.next/
+/.nuxt/
 /out/
 *.tsbuildinfo
 next-env.d.ts

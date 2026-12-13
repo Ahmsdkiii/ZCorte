@@ -10,21 +10,21 @@
 | Branch / PR      | `feat/checkout-order-actions`                                                           |
 | Referensi PRD/FR | `prd/03-fr-customer.md` (FR-007, FR-009 pembatalan sebelum bayar); `prd/10-database.md` |
 | Dibuat           | `2026-11-24`                                                                            |
-| Diperbarui       | `2026-12-06`                                                                            |
+| Diperbarui       | `2026-12-13`                                                                            |
 
 ## 1. Masalah dan Outcome
 
 Task ini menyediakan backend untuk mengubah cart database menjadi order yang dapat dilacak, mereservasi stok secara atomik, dan menangani pembatalan pelanggan serta expiry pembayaran. Hasil yang diharapkan adalah satu order konsisten dengan snapshot harga/alamat, payment pending, histori status, dan ledger stok; submit berulang tidak membuat order atau reservasi ganda.
 
-Checkout UI yang sudah ada belum memakai alur backend ini. Dokumen berstatus `IN_PROGRESS` sampai pekerjaan integrasi storefront dan sinkronisasi cart diselesaikan.
+Checkout UI kini mengirim variant ID dan quantity bag ke `placeOrderAction`; service menyelaraskannya dengan cart database di transaksi yang sama sebelum menghitung harga dari PostgreSQL dan membuat order. Setelah berhasil, pelanggan diarahkan ke detail order untuk melanjutkan pembayaran. Dokumen tetap `IN_PROGRESS` karena Visitor belum diarahkan ke login.
 
-UI checkout sebelumnya sudah memiliki form modular untuk alamat, pengiriman, dan pembayaran serta konfirmasi berbasis snapshot lokal. Perubahan ini mempertahankan UI tersebut tanpa refactor; backend order belum dihubungkan ke form/konfirmasi.
+Form modular alamat, pengiriman, dan pembayaran tetap dipakai. Konfirmasi berbasis snapshot lokal yang menampilkan status pembayaran palsu telah dihapus dari alur; checkout sekarang menggunakan hasil action server dan membuka detail order.
 
 ## 2. Scope
 
 ### In Scope
 
-- `placeOrder`: validasi checkout, membaca cart database, menghitung ongkir dan total di server, mereservasi stok, membuat order/payment/history, dan mengosongkan cart dalam satu transaksi.
+- `placeOrder`: validasi checkout, menyelaraskan variant ID/quantity ke cart database bila dikirim UI, menghitung ongkir dan total di server, mereservasi stok, membuat order/payment/history, dan mengosongkan cart dalam satu transaksi.
 - Idempotensi berdasarkan `(userId, idempotencyKey)` serta serialisasi pembuatan order pengguna.
 - `cancelMyOrder`: pelanggan dapat membatalkan order `PENDING_PAYMENT`; payment ditandai gagal dan stok dilepas.
 - `expireDueOrders`: memproses batch order yang melewati batas waktu; `placeOrder` menjalankannya secara lazy sebelum memeriksa batas tiga order pending.
@@ -32,7 +32,7 @@ UI checkout sebelumnya sudah memiliki form modular untuk alamat, pengiriman, dan
 
 ### Out of Scope
 
-- Integrasi UI `/checkout` dengan `placeOrderAction` dan penggabungan cart Visitor.
+- Pengalihan Visitor ke login dan penggabungan bag Visitor saat autentikasi.
 - `simulatePayment`, `retryPayment`, halaman/instruksi pembayaran lengkap, serta perubahan flow pembayaran (task 7).
 - Promo, diskon, payment gateway nyata, pemicu cron atau tombol Owner untuk expiry.
 - Perubahan schema Prisma dan migration.
@@ -54,7 +54,8 @@ UI checkout sebelumnya sudah memiliki form modular untuk alamat, pengiriman, dan
 - [x] Given request dikirim ulang dengan idempotency key yang sama, when order telah dibuat, then order yang sama dikembalikan tanpa reservasi kedua.
 - [x] Given stok kurang atau pelanggan telah mencapai tiga order pending, when order dibuat, then transaksi ditolak tanpa perubahan parsial.
 - [x] Given order masih `PENDING_PAYMENT`, when pelanggan membatalkannya atau expiry berjalan, then status/payment/history dan ledger stok diperbarui konsisten.
-- [ ] Visitor diarahkan ke login dan checkout UI menampilkan hasil action; belum diimplementasikan pada task ini.
+- [ ] Visitor diarahkan ke login; belum diimplementasikan.
+- [x] Checkout Customer mengirim variant ID/quantity, menampilkan error action, dan membuka detail order setelah order berhasil dibuat.
 
 ## 4. Alur Pengguna
 
@@ -62,20 +63,20 @@ UI checkout sebelumnya sudah memiliki form modular untuk alamat, pengiriman, dan
 2. Service memvalidasi input, menjalankan expiry lazy untuk order pengguna, lalu mencoba mengembalikan order yang sudah ada untuk key yang sama.
 3. Dalam transaksi, service mengunci baris user, memeriksa cart dan batas order pending, membuat order serta snapshot dari data DB, mereservasi stok berdasarkan urutan `variantId`, lalu mengosongkan cart.
 4. Pelanggan dapat membatalkan order sebelum membayar. Expiry lazy/worker masa depan memproses order jatuh tempo; setiap perubahan status, payment, stok, movement, dan history berlangsung atomik.
-5. Action melakukan revalidasi path yang terdampak. UI checkout belum memanggil action ini.
+5. Action melakukan revalidasi path yang terdampak; UI checkout membuka detail order hasil action agar Customer dapat membayar.
 
 ## 5. Desain Teknis
 
 ### 5.1 Pemetaan Frontend MVVM
 
-| Lapisan            | File/Modul                                                                | Tanggung jawab                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Model/DTO          | `src/models/domain/orderRules.ts`, `src/models/types/checkout.ts`         | Kalkulasi total/nomor order/ongkir dan tipe checkout.                                                                      |
-| ViewModel          | `src/hooks/useCheckoutViewModel.ts`                                       | Form dan bag checkout saat ini; belum memakai action backend dan masih memiliki snapshot order lokal serta tarif duplikat. |
-| View               | `src/components/organisms/CheckoutView.tsx` dan komponen checkout terkait | Merender form, ringkasan, dan konfirmasi lokal yang belum terhubung ke order database.                                     |
-| Server composition | `src/app/(storefront)/checkout/page.tsx`                                  | Komposisi route checkout; redirect Visitor dan integrasi action belum dikerjakan.                                          |
+| Lapisan            | File/Modul                                                                | Tanggung jawab                                                                                           |
+| ------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Model/DTO          | `src/models/domain/orderRules.ts`, `src/models/types/checkout.ts`         | Kalkulasi total/nomor order/ongkir dan tipe checkout.                                                    |
+| ViewModel          | `src/hooks/useCheckoutViewModel.ts`                                       | Validasi UX, pemetaan form/bag ke input action, idempotency key, feedback, dan navigasi ke detail order. |
+| View               | `src/components/organisms/CheckoutView.tsx` dan komponen checkout terkait | Merender form, ringkasan, feedback error, dan status submit.                                             |
+| Server composition | `src/app/(storefront)/checkout/page.tsx`                                  | Komposisi route checkout; redirect Visitor belum dikerjakan.                                             |
 
-`CartProvider` saat ini menyimpan bag UI di `localStorage`; service order membaca cart database. Karena belum ada sinkronisasi, UI checkout belum dapat mengandalkan cart backend.
+`CartProvider` masih menyimpan bag UI di `localStorage`. Saat submit checkout, UI mengirim hanya variant ID dan quantity; service memvalidasi variant/status/stok dan menyelaraskan cart database di transaksi. Harga, detail snapshot, ongkir, total, dan stok tetap dihitung/dibaca server-side.
 
 ### 5.2 Komposisi Komponen
 
@@ -110,10 +111,10 @@ placeOrderAction / cancelMyOrderAction
 
 ### 5.5 Kontrak API/Action
 
-| Kontrak               | Input                                                                                              | Output sukses                                                        | Error yang diharapkan                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `placeOrderAction`    | `{ checkout, shippingId, paymentMethod, idempotencyKey }`, divalidasi oleh `placeOrderInputSchema` | `{ orderNumber, paymentInstruction: { method, amount, expiresAt } }` | `VALIDATION_ERROR`, `UNAUTHENTICATED`, `CONFLICT`, `OUT_OF_STOCK`, `PENDING_ORDER_LIMIT`, error internal |
-| `cancelMyOrderAction` | `{ orderNumber, reason? }`, divalidasi oleh `cancelMyOrderInputSchema`                             | `{ orderNumber, status: "CANCELLED" }`                               | `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `INVALID_STATE_TRANSITION`                           |
+| Kontrak               | Input                                                                                                                                                            | Output sukses                                                        | Error yang diharapkan                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `placeOrderAction`    | `{ checkout, shippingId, paymentMethod, cartItems?, idempotencyKey }`, divalidasi oleh `placeOrderInputSchema`; `cartItems` hanya memuat variant ID dan quantity | `{ orderNumber, paymentInstruction: { method, amount, expiresAt } }` | `VALIDATION_ERROR`, `UNAUTHENTICATED`, `CONFLICT`, `OUT_OF_STOCK`, `PENDING_ORDER_LIMIT`, error internal |
+| `cancelMyOrderAction` | `{ orderNumber, reason? }`, divalidasi oleh `cancelMyOrderInputSchema`                                                                                           | `{ orderNumber, status: "CANCELLED" }`                               | `VALIDATION_ERROR`, `UNAUTHENTICATED`, `NOT_FOUND`, `INVALID_STATE_TRANSITION`                           |
 
 Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil dari service/lazy expiry sampai pemicu resmi ditetapkan.
 
@@ -160,7 +161,7 @@ Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil
 
 ### E2E dan UI
 
-- [ ] Checkout happy/negative path melalui UI, redirect login Visitor, responsive, keyboard/focus, dan accessibility scan belum dijalankan karena UI belum dihubungkan.
+- [ ] Checkout happy/negative path melalui browser, redirect login Visitor, responsive, keyboard/focus, dan accessibility scan belum dijalankan.
 
 ## 10. File Terdampak
 
@@ -169,37 +170,35 @@ Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil
 - `src/server/services/order.service.ts`, `src/server/services/order-lifecycle.service.ts`, `src/server/services/inventory.service.ts` — pembuatan order, pembatalan/expiry, dan mutasi stok.
 - `src/server/repositories/order.repository.ts`, `src/server/repositories/inventory.repository.ts`, `src/server/repositories/cart.repository.ts` — query transaction-aware order, ledger stok, lock user, dan pengosongan cart.
 - `src/actions/order.actions.ts` — Server Actions place/cancel serta revalidasi path.
-- `src/actions/order-mutation.actions.ts`, `src/hooks/useOrderDetailViewModel.ts` — aksi cancel lama dihapus/diganti; aksi simulasi pembayaran tidak diubah.
+- `src/hooks/useCheckoutViewModel.ts`, `src/components/organisms/CheckoutView.tsx`, `src/models/types/checkout.ts` — pemetaan form/bag ke action server dan navigasi ke detail order; konfirmasi snapshot lokal dihapus.
+- `src/actions/order-mutation.actions.ts`, `src/hooks/useOrderDetailViewModel.ts`, `src/components/organisms/OrderDetail/OrderDetailView.tsx` — aksi simulasi/retry dan tombol detail order (dirinci pada dokumen `payment-simulated`).
+- `src/server/integrations/payment/*`, `src/server/repositories/payment.repository.ts`, `src/server/services/payment.service.ts` — gateway, persistence Payment, dan aturan settlement/retry (dirinci pada dokumen `payment-simulated`).
 - `tests/unit/models/orderRules.test.ts`, `tests/integration/order.service.test.ts`, `tests/integration/order.lifecycle.service.test.ts`, `tests/integration/helpers/order-lifecycle.ts` — unit dan integration coverage.
 - `docs/features/README.md`, `docs/features/checkout-place-order.md` — registry slug dan dokumen fitur.
 
 ## 11. Hasil Validasi
 
-| Pemeriksaan                                                                                    | Hasil  | Catatan                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm.cmd lint`                                                                                | `PASS` | ESLint selesai dengan exit code 0.                                                                                                                                                                                          |
-| `pnpm.cmd format:check`                                                                        | `FAIL` | Prettier melaporkan 172 file. File dokumentasi yang diubah lolos pemeriksaan terarah; file lain pre-existing terhadap `origin/develop`, termasuk `src/actions/order-mutation.actions.ts` yang versi baselinenya juga gagal. |
-| `pnpm.cmd typecheck`                                                                           | `PASS` | Prisma Client berhasil digenerate dan `tsc --noEmit` selesai; Prisma memberi peringatan deprecation konfigurasi `package.json#prisma`.                                                                                      |
-| `pnpm.cmd build`                                                                               | `PASS` | Next.js production build berhasil; Prisma memberi peringatan deprecation konfigurasi `package.json#prisma`.                                                                                                                 |
-| `pnpm.cmd jscpd`                                                                               | `FAIL` | Command tidak tersedia: tidak terdaftar sebagai script dan executable tidak terpasang.                                                                                                                                      |
-| `pnpm.cmd knip`                                                                                | `FAIL` | Command tidak tersedia: tidak terdaftar sebagai script dan executable tidak terpasang.                                                                                                                                      |
-| `pnpm.cmd test`                                                                                | `PASS` | 8 test files, 39 tests passed (unit dan integration); Vite memberi peringatan konfigurasi `configLoader: 'native'`.                                                                                                         |
-| `pnpm.cmd exec prettier --check docs/features/checkout-place-order.md docs/features/README.md` | `PASS` | Kedua file dokumentasi yang diubah lolos pemeriksaan terarah.                                                                                                                                                               |
+| Pemeriksaan                                                                                    | Hasil  | Catatan                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm.cmd lint`                                                                                | `PASS` | ESLint repository selesai dengan exit code 0.                                                                                                           |
+| `pnpm.cmd format:check`                                                                        | `FAIL` | Prettier melaporkan 153 file existing tidak terformat; pemeriksaan file terdampak hanya melaporkan `prd/11-api-spec.md`, yang juga gagal pada baseline. |
+| `pnpm.cmd typecheck`                                                                           | `PASS` | Prisma Client berhasil digenerate dan `tsc --noEmit` selesai; Prisma memberi peringatan deprecation konfigurasi `package.json#prisma`.                  |
+| `pnpm.cmd build`                                                                               | `PASS` | Next.js production build berhasil; Prisma memberi peringatan deprecation konfigurasi `package.json#prisma`.                                             |
+| `pnpm.cmd jscpd`                                                                               | `FAIL` | Command tidak tersedia: tidak terdaftar sebagai script dan executable tidak terpasang.                                                                  |
+| `pnpm.cmd knip`                                                                                | `FAIL` | Command tidak tersedia: tidak terdaftar sebagai script dan executable tidak terpasang.                                                                  |
+| `pnpm.cmd test`                                                                                | `PASS` | 13 test files, 65 tests passed (unit dan integration); Vite memberi peringatan konfigurasi `configLoader: 'native'`.                                    |
+| `pnpm.cmd exec prettier --check docs/features/checkout-place-order.md docs/features/README.md` | `PASS` | Kedua file dokumentasi yang diubah lolos pemeriksaan terarah.                                                                                           |
 
 ## 12. Keputusan dan Risiko Tersisa
 
-- `paymentInstruction` sengaja minimal `{ method, amount, expiresAt }`; detail instruksi dan simulasi pembayaran termasuk task 7.
+- `paymentInstruction` tetap minimal `{ method, amount, expiresAt }`; simulasi/retry dicatat pada [payment-simulated.md](./payment-simulated.md), sedangkan instruksi provider nyata di luar scope R0.
 - `revalidatePath` dipakai karena belum ada cache tag yang cocok; invalidasi tag dapat dievaluasi saat cache/tag fitur tersedia.
 - Tarif shipping disimpan satu kali pada `orderRules.ts`; wiring UI harus menggunakan `SHIPPING_COSTS`, bukan salinan di ViewModel.
 - Promo tidak termasuk task ini. Tidak ada perubahan schema/migration.
 
 ### Pekerjaan lanjutan (di luar task 6)
 
-a. `CartProvider` masih memakai `localStorage` dan belum sinkron dengan cart DB yang dibaca `placeOrder`.
-b. `mergeGuestCart` belum memiliki pemakai.
-c. `/checkout` belum mengarahkan Visitor ke `/login?callbackUrl=/checkout`.
-d. Integrasikan mapping form UI ke `checkoutFormSchema`: `firstName + lastName → recipientName`, `address → street`, hilangkan field opsional kosong, normalisasi telepon, dan `virtual_account/qris/card → VA/QRIS/CARD`.
-e. Tarif shipping masih diduplikasi di `useCheckoutViewModel`; gunakan `SHIPPING_COSTS` dari `orderRules.ts`.
-f. Konfirmasi checkout masih memakai snapshot lokal; pindahkan ke hasil `placeOrderAction`.
-g. `simulatePayment`, `retryPayment`, dan halaman pembayaran adalah task 7.
-h. `expireDueOrders` belum memiliki pemicu resmi; tentukan tombol Owner `adminExpireOrdersNow` atau cron.
+a. `CartProvider` masih memakai `localStorage`; sinkronisasi seluruh bag account di luar submit checkout belum dikerjakan.
+b. `/checkout` belum mengarahkan Visitor ke `/login?callbackUrl=/checkout`.
+c. Tarif shipping masih diduplikasi di `useCheckoutViewModel`; gunakan `SHIPPING_COSTS` dari `orderRules.ts`.
+d. `expireDueOrders` belum memiliki pemicu resmi; tentukan tombol Owner `adminExpireOrdersNow` atau cron.

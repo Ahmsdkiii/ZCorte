@@ -2,7 +2,7 @@
 
 import type { FC } from "react";
 import Link from "next/link";
-import { ArrowLeft, CreditCard, Printer, XCircle } from "lucide-react";
+import { ArrowLeft, CreditCard, Printer, RefreshCw, XCircle } from "lucide-react";
 import type { OrderDetailDTO } from "@/models/types/order-detail";
 import { useOrderDetailViewModel } from "@/hooks/useOrderDetailViewModel";
 import { OrderTrackingTimeline } from "@/components/organisms/OrderDetail/OrderTrackingTimeline";
@@ -27,11 +27,13 @@ export const OrderDetailView: FC<OrderDetailViewProps> = ({ order }) => {
     error,
     handleCancelOrder,
     handleSimulatePayment,
+    handleRetryPayment,
     handleCopyTracking,
     handlePrintInvoice,
   } = useOrderDetailViewModel(order.orderNumber);
 
   const isPendingPayment = order.status === "PENDING_PAYMENT";
+  const hasPendingPayment = order.payment?.status === "PENDING";
 
   return (
     <div className="space-y-6">
@@ -60,28 +62,52 @@ export const OrderDetailView: FC<OrderDetailViewProps> = ({ order }) => {
             <span>Print / Save PDF</span>
           </button>
 
-          {isPendingPayment && (
+          {isPendingPayment && hasPendingPayment && (
             <>
               <button
                 type="button"
                 disabled={isPending}
-                onClick={handleSimulatePayment}
+                onClick={() => handleSimulatePayment("success")}
                 className="inline-flex items-center gap-1.5 border border-button bg-button px-4 py-2 text-[10px] font-semibold tracking-[0.14em] uppercase text-button-text hover:bg-button-hover disabled:opacity-50"
               >
                 <CreditCard size={13} />
-                <span>{isPending ? "Processing..." : "Simulate Pay (Demo)"}</span>
+                <span>{isPending ? "Processing..." : "Simulate Successful Payment"}</span>
               </button>
 
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => setIsCancelOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 border border-status-error bg-surface-raised px-3.5 py-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-status-error hover:bg-red-50 disabled:opacity-50"
+                onClick={() => handleSimulatePayment("failure")}
+                className="inline-flex items-center gap-1.5 border border-control bg-surface-raised px-3.5 py-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-ink hover:border-ink disabled:opacity-50"
               >
                 <XCircle size={13} />
-                <span>Cancel Order</span>
+                <span>Simulate Failure</span>
               </button>
             </>
+          )}
+
+          {isPendingPayment && !hasPendingPayment && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleRetryPayment}
+              className="inline-flex items-center gap-1.5 border border-button bg-button px-4 py-2 text-[10px] font-semibold tracking-[0.14em] uppercase text-button-text hover:bg-button-hover disabled:opacity-50"
+            >
+              <RefreshCw size={13} />
+              <span>{isPending ? "Processing..." : "Retry Payment"}</span>
+            </button>
+          )}
+
+          {isPendingPayment && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => setIsCancelOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 border border-status-error bg-surface-raised px-3.5 py-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-status-error hover:bg-red-50 disabled:opacity-50"
+            >
+              <XCircle size={13} />
+              <span>Cancel Order</span>
+            </button>
           )}
         </div>
       </div>

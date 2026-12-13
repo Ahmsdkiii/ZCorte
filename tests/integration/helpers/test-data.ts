@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import {
   CategorySlot,
   ProductColorFamily,
@@ -41,7 +43,7 @@ interface CreatedRecords {
 }
 
 const state: CreatedRecords = {
-  runPrefix: `__test_cart_${Date.now()}`,
+  runPrefix: `__test_cart_${randomUUID()}`,
   sequence: 0,
   userIds: [],
   productIds: [],

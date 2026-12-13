@@ -200,7 +200,7 @@ describe.skipIf(process.env.NODE_ENV === "production")(
       expect(order?.items[0]?.unitPrice).toBe(275_000);
       expect(order?.items[0]?.quantity).toBe(2);
       expect(order?.payments[0]?.status).toBe("PENDING");
-      expect(order?.payments[0]?.providerRef).toBe(`sim_${result.orderNumber}`);
+      expect(order?.payments[0]?.providerRef?.startsWith(`sim_${result.orderNumber}_`)).toBe(true);
       expect(order?.inventoryMovements[0]?.delta).toBe(-2);
       expect(order?.statusHistory[0]?.toStatus).toBe(OrderStatus.PENDING_PAYMENT);
       expect(result.paymentInstruction).toMatchObject({ method: "VA", amount: 550_000 });
