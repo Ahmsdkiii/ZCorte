@@ -45,7 +45,7 @@ Gunakan slug resmi pada tabel berikut untuk mencegah duplikasi dokumen antar dev
 | `auth-and-profile`               | Registrasi, Login, Profil & Buku Alamat                | FR-010, FR-011                 | Lane A     | `NOT_STARTED` |
 | `wishlist-and-reviews`           | Wishlist & Review Pembeli Terverifikasi                | FR-012, FR-013                 | Lane A     | `NOT_STARTED` |
 | `checkout-place-order`           | Checkout, Reservasi Stok Atomik & Expiry               | FR-007, FR-009                 | Lane B     | `IN_PROGRESS` |
-| `payment-simulated`              | Pembayaran Simulasi R0 & Retry Payment                 | FR-008                         | Lane B     | `NOT_STARTED` |
+| `payment-simulated`              | Pembayaran Simulasi R0 & Retry Payment                 | FR-008                         | Lane B     | `IN_PROGRESS` |
 | `order-tracking`                 | Detail Pesanan, Ubah Alamat & Batal Pesanan            | FR-009                         | Lane B     | `NOT_STARTED` |
 | `owner-dashboard`                | Dashboard Analitik Owner & `ReportService`             | FR-020                         | Lane B     | `NOT_STARTED` |
 | `owner-catalog-inventory`        | Manajemen Produk, Koleksi, Kategori & Inventori        | FR-021, FR-022, FR-023         | Lane B     | `NOT_STARTED` |
