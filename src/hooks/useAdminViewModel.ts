@@ -34,72 +34,71 @@ const PIPELINE_STATUSES: ReadonlyArray<{ status: AdminOrderStatus; label: string
 
 export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [ui, setUi] = useState({
+    activeTab: "overview" as AdminTab,
+    isSidebarOpen: false,
+    isProductModalOpen: false,
+    message: null as string | null,
+    error: null as string | null,
+  });
 
-  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
-  const [orderCourier, setOrderCourier] = useState("");
-  const [orderTracking, setOrderTracking] = useState("");
-  const [orderNewStatus, setOrderNewStatus] = useState<AdminOrderStatus>("PROCESSING");
+  const [orderForm, setOrderForm] = useState({
+    selectedOrder: null as string | null,
+    courier: "",
+    tracking: "",
+    newStatus: "PROCESSING" as AdminOrderStatus,
+  });
 
-  const [searchOrderQuery, setSearchOrderQuery] = useState("");
-  const [orderStatusFilter, setOrderStatusFilter] = useState<AdminOrderFilter>("ALL");
-  const [searchProductQuery, setSearchProductQuery] = useState("");
+  const [filters, setFilters] = useState({
+    orderQuery: "",
+    orderStatus: "ALL" as AdminOrderFilter,
+    productQuery: "",
+  });
+
+  const clearFeedback = () => setUi((prev) => ({ ...prev, message: null, error: null }));
 
   const selectTab = (tab: AdminTab) => {
-    setActiveTab(tab);
-    setIsSidebarOpen(false);
+    setUi((prev) => ({ ...prev, activeTab: tab, isSidebarOpen: false }));
   };
 
   const handleUpdateOrderStatus = async (orderId: string) => {
-    setMessage(null);
-    setError(null);
-
+    clearFeedback();
     startTransition(async () => {
       const result = await adminUpdateOrderStatusAction({
         orderId,
-        status: orderNewStatus,
-        shippingCourier: orderCourier,
-        trackingNumber: orderTracking,
+        status: orderForm.newStatus,
+        shippingCourier: orderForm.courier,
+        trackingNumber: orderForm.tracking,
       });
 
       if (result.success) {
         const msg = result.message || "Order updated.";
-        setMessage(msg);
+        setUi((prev) => ({ ...prev, message: msg }));
+        setOrderForm((prev) => ({ ...prev, selectedOrder: null }));
         notify.success("Order Updated", msg);
-        setSelectedOrder(null);
         router.refresh();
       } else {
         const msg = result.error || "Failed to update order.";
-        setError(msg);
+        setUi((prev) => ({ ...prev, error: msg }));
         notify.error("Update Failed", msg);
       }
     });
   };
 
   const handleUpdateProductStatus = async (productId: string, newStatus: AdminProductStatus) => {
-    setMessage(null);
-    setError(null);
-
+    clearFeedback();
     startTransition(async () => {
-      const result = await adminUpdateProductStatusAction({
-        productId,
-        status: newStatus,
-      });
-
+      const result = await adminUpdateProductStatusAction({ productId, status: newStatus });
       if (result.success) {
         const msg = result.message || "Product status updated.";
-        setMessage(msg);
+        setUi((prev) => ({ ...prev, message: msg }));
         notify.success("Catalog Updated", msg);
         router.refresh();
       } else {
         const msg = result.error || "Failed to update product.";
-        setError(msg);
+        setUi((prev) => ({ ...prev, error: msg }));
         notify.error("Update Failed", msg);
       }
     });
@@ -115,95 +114,93 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
     fit: "SLIM" | "REGULAR" | "RELAXED";
     status: "ACTIVE" | "DRAFT";
   }) => {
-    setMessage(null);
-    setError(null);
-
+    clearFeedback();
     startTransition(async () => {
       const result = await adminCreateProductAction(formData);
       if (result.success) {
         const msg = result.message || "Product created successfully.";
-        setMessage(msg);
+        setUi((prev) => ({ ...prev, message: msg, isProductModalOpen: false }));
         notify.success("Product Created", msg);
-        setIsProductModalOpen(false);
         router.refresh();
       } else {
         const msg = result.error || "Failed to create product.";
-        setError(msg);
+        setUi((prev) => ({ ...prev, error: msg }));
         notify.error("Creation Failed", msg);
       }
     });
   };
 
-  const filteredOrders = useMemo(() => {
-    const query = searchOrderQuery.trim().toLowerCase();
-    return initialData.orders.filter((o) => {
-      const matchesStatus = orderStatusFilter === "ALL" || o.status === orderStatusFilter;
+  const derived = useMemo(() => {
+    const oq = filters.orderQuery.trim().toLowerCase();
+    const filteredOrders = initialData.orders.filter((o) => {
+      const matchesStatus = filters.orderStatus === "ALL" || o.status === filters.orderStatus;
       if (!matchesStatus) return false;
-      if (!query) return true;
+      if (!oq) return true;
       return (
-        o.orderNumber.toLowerCase().includes(query) ||
-        o.customerEmail.toLowerCase().includes(query) ||
-        o.customerName.toLowerCase().includes(query)
+        o.orderNumber.toLowerCase().includes(oq) ||
+        o.customerEmail.toLowerCase().includes(oq) ||
+        o.customerName.toLowerCase().includes(oq)
       );
     });
-  }, [initialData.orders, orderStatusFilter, searchOrderQuery]);
 
-  const filteredProducts = useMemo(() => {
-    const query = searchProductQuery.trim().toLowerCase();
-    if (!query) return initialData.products;
-    return initialData.products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.collectionName.toLowerCase().includes(query) ||
-        p.categoryName.toLowerCase().includes(query)
-    );
-  }, [initialData.products, searchProductQuery]);
+    const pq = filters.productQuery.trim().toLowerCase();
+    const filteredProducts = !pq
+      ? initialData.products
+      : initialData.products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(pq) ||
+            p.collectionName.toLowerCase().includes(pq) ||
+            p.categoryName.toLowerCase().includes(pq)
+        );
 
-  const lowStockProducts = useMemo(
-    () =>
-      [...initialData.products]
-        .filter((p) => p.totalStock <= 5)
-        .sort((a, b) => a.totalStock - b.totalStock),
-    [initialData.products]
-  );
+    const lowStockProducts = [...initialData.products]
+      .filter((p) => p.totalStock <= 5)
+      .sort((a, b) => a.totalStock - b.totalStock);
 
-  const orderStatusSummary = useMemo<OrderStatusMetric[]>(() => {
     const total = initialData.orders.length;
-    return PIPELINE_STATUSES.map(({ status, label }) => {
+    const orderStatusSummary: OrderStatusMetric[] = PIPELINE_STATUSES.map(({ status, label }) => {
       const count = initialData.orders.filter((o) => o.status === status).length;
-      const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
-      return { status, label, count, percentage };
+      return {
+        status,
+        label,
+        count,
+        percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+      };
     });
-  }, [initialData.orders]);
+
+    return { filteredOrders, filteredProducts, lowStockProducts, orderStatusSummary };
+  }, [filters, initialData.orders, initialData.products]);
 
   return {
-    activeTab,
+    activeTab: ui.activeTab,
     setActiveTab: selectTab,
-    isSidebarOpen,
-    setIsSidebarOpen,
+    isSidebarOpen: ui.isSidebarOpen,
+    setIsSidebarOpen: (open: boolean) => setUi((prev) => ({ ...prev, isSidebarOpen: open })),
     isPending,
-    message,
-    error,
-    isProductModalOpen,
-    setIsProductModalOpen,
-    selectedOrder,
-    setSelectedOrder,
-    orderCourier,
-    setOrderCourier,
-    orderTracking,
-    setOrderTracking,
-    orderNewStatus,
-    setOrderNewStatus,
-    searchOrderQuery,
-    setSearchOrderQuery,
-    orderStatusFilter,
-    setOrderStatusFilter,
-    searchProductQuery,
-    setSearchProductQuery,
-    filteredOrders,
-    filteredProducts,
-    lowStockProducts,
-    orderStatusSummary,
+    message: ui.message,
+    error: ui.error,
+    isProductModalOpen: ui.isProductModalOpen,
+    setIsProductModalOpen: (open: boolean) =>
+      setUi((prev) => ({ ...prev, isProductModalOpen: open })),
+    selectedOrder: orderForm.selectedOrder,
+    setSelectedOrder: (id: string | null) =>
+      setOrderForm((prev) => ({ ...prev, selectedOrder: id })),
+    orderCourier: orderForm.courier,
+    setOrderCourier: (courier: string) => setOrderForm((prev) => ({ ...prev, courier })),
+    orderTracking: orderForm.tracking,
+    setOrderTracking: (tracking: string) => setOrderForm((prev) => ({ ...prev, tracking })),
+    orderNewStatus: orderForm.newStatus,
+    setOrderNewStatus: (newStatus: AdminOrderStatus) =>
+      setOrderForm((prev) => ({ ...prev, newStatus })),
+    searchOrderQuery: filters.orderQuery,
+    setSearchOrderQuery: (orderQuery: string) => setFilters((prev) => ({ ...prev, orderQuery })),
+    orderStatusFilter: filters.orderStatus,
+    setOrderStatusFilter: (orderStatus: AdminOrderFilter) =>
+      setFilters((prev) => ({ ...prev, orderStatus })),
+    searchProductQuery: filters.productQuery,
+    setSearchProductQuery: (productQuery: string) =>
+      setFilters((prev) => ({ ...prev, productQuery })),
+    ...derived,
     handleUpdateOrderStatus,
     handleUpdateProductStatus,
     handleCreateProduct,

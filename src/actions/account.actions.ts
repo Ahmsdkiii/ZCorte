@@ -3,9 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/server/db/prisma";
 import { requireUser } from "@/server/auth/guards";
+import { ID_PHONE_REGEX } from "@/lib/validation";
 import type { CustomerAccountDataDTO } from "@/models/types/account";
-
-const PHONE_REGEX = /^(\+62|62|0)8[0-9]{8,12}$/;
 
 export interface AccountActionResult<T = void> {
   success: boolean;
@@ -95,7 +94,7 @@ export async function updateProfileAction(formData: {
   if (!name || name.length < 2) {
     return { success: false, error: "Name must be at least 2 characters long" };
   }
-  if (phone && !PHONE_REGEX.test(phone)) {
+  if (phone && !ID_PHONE_REGEX.test(phone)) {
     return { success: false, error: "Invalid Indonesian phone format (+62/08...)" };
   }
 
