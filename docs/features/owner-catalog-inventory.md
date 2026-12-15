@@ -173,13 +173,13 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 
 ## 11. Hasil Validasi
 
-| Pemeriksaan         | Hasil          | Catatan                                                                                         |
-| ------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm lint`         | `PASS`         | File Task 8 yang disentuh lulus ESLint.                                                         |
-| `pnpm format:check` | `PASS`         | File Task 8 yang disentuh lulus Prettier.                                                       |
-| `pnpm typecheck`    | `FAIL`         | Masih ada error existing di `src/lib/notify.ts` terkait `sweetalert2`.                          |
-| Test relevan        | `PASS/PARTIAL` | Unit validator dan action lulus; integration suite terhambat database test di `localhost:5433`. |
-| `pnpm build`        | `NOT RUN`      | Menunggu penyelesaian error typecheck dan database validation.                                  |
+| Pemeriksaan         | Hasil  | Catatan                                                                                 |
+| ------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `pnpm lint`         | `PASS` | File Task 8 yang disentuh lulus ESLint.                                                 |
+| `pnpm format:check` | `PASS` | File Task 8 yang disentuh lulus Prettier.                                               |
+| `pnpm typecheck`    | `PASS` | Lulus melalui `pnpm check`; Prisma Client berhasil digenerate.                          |
+| Test relevan        | `PASS` | `pnpm test`: 15 file dan 76 test lulus, termasuk integration PostgreSQL pada port 5433. |
+| `pnpm build`        | `PASS` | Next.js production build berhasil, termasuk compile dan static page generation.         |
 
 ## 12. Keputusan dan Risiko Tersisa
 
