@@ -58,10 +58,11 @@ Schema yang sudah tersedia digunakan tanpa migration baru. Kontrak `ActionResult
 - [ ] Given Owner mengirim payload create yang valid, when action dijalankan, then produk beserta child aggregate tersimpan atomik di PostgreSQL.
 - [ ] Given Owner mengirim payload update, when action dijalankan, then field produk dan child aggregate disinkronkan tanpa menghapus varian yang masih direferensikan.
 - [ ] Given produk memiliki order historis, when Owner mengarsipkannya, then status menjadi `ARCHIVED` dan data order lama tetap utuh.
-- [ ] Given customer, visitor, atau pengguna tanpa sesi menjalankan action, when authorization diperiksa, then mutation ditolak secara aman.
-- [ ] Given input invalid, SKU duplikat, atau path gambar yang tidak terdaftar, when validasi dijalankan, then action mengembalikan error terstruktur tanpa perubahan parsial.
-- [ ] Given produk berstatus `ACTIVE`, when payload tidak memiliki gambar yang valid, then produk ditolak.
-- [ ] Error dan unauthorized state dikembalikan melalui kontrak action; UI admin berada di luar scope dokumen ini.
+- [x] Given input invalid, SKU duplikat, atau path gambar yang tidak terdaftar, when validasi dijalankan, then action mengembalikan error terstruktur tanpa perubahan parsial.
+- [x] Given produk berstatus `ACTIVE`, when payload tidak memiliki gambar yang valid, then produk ditolak.
+- [x] Error validasi dan konflik dikembalikan melalui kontrak `ActionResult`; UI admin berada di luar scope dokumen ini.
+
+Authorization dan mutation terhadap PostgreSQL masih menunggu integration test dengan database test aktif.
 
 ## 4. Alur Pengguna
 
@@ -172,13 +173,13 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 
 ## 11. Hasil Validasi
 
-| Pemeriksaan         | Hasil     | Catatan                                      |
-| ------------------- | --------- | -------------------------------------------- |
-| `pnpm lint`         | `NOT RUN` | Dokumentasi scope baru dibuat.               |
-| `pnpm format:check` | `NOT RUN` | Akan dijalankan setelah subtask dokumentasi. |
-| `pnpm typecheck`    | `NOT RUN` | Belum ada perubahan kode.                    |
-| Test relevan        | `NOT RUN` | Implementasi belum dimulai.                  |
-| `pnpm build`        | `NOT RUN` | Implementasi belum dimulai.                  |
+| Pemeriksaan         | Hasil          | Catatan                                                                                         |
+| ------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm lint`         | `PASS`         | File Task 8 yang disentuh lulus ESLint.                                                         |
+| `pnpm format:check` | `PASS`         | File Task 8 yang disentuh lulus Prettier.                                                       |
+| `pnpm typecheck`    | `FAIL`         | Masih ada error existing di `src/lib/notify.ts` terkait `sweetalert2`.                          |
+| Test relevan        | `PASS/PARTIAL` | Unit validator dan action lulus; integration suite terhambat database test di `localhost:5433`. |
+| `pnpm build`        | `NOT RUN`      | Menunggu penyelesaian error typecheck dan database validation.                                  |
 
 ## 12. Keputusan dan Risiko Tersisa
 
