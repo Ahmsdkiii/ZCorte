@@ -55,14 +55,14 @@ Schema yang sudah tersedia digunakan tanpa migration baru. Kontrak `ActionResult
 
 **User story:** Sebagai Owner, saya ingin mengelola produk beserta warna, ukuran, varian, dan gambar yang terdaftar, sehingga katalog dapat diperbarui tanpa deploy dan tetap aman terhadap data invalid.
 
-- [ ] Given Owner mengirim payload create yang valid, when action dijalankan, then produk beserta child aggregate tersimpan atomik di PostgreSQL.
-- [ ] Given Owner mengirim payload update, when action dijalankan, then field produk dan child aggregate disinkronkan tanpa menghapus varian yang masih direferensikan.
-- [ ] Given produk memiliki order historis, when Owner mengarsipkannya, then status menjadi `ARCHIVED` dan data order lama tetap utuh.
+- [x] Given Owner mengirim payload create yang valid, when action dijalankan, then produk beserta child aggregate tersimpan atomik di PostgreSQL.
+- [x] Given Owner mengirim payload update, when action dijalankan, then field produk dan child aggregate disinkronkan tanpa menghapus varian yang masih direferensikan.
+- [x] Given produk memiliki order historis, when Owner mengarsipkannya, then status menjadi `ARCHIVED` dan data order lama tetap utuh.
 - [x] Given input invalid, SKU duplikat, atau path gambar yang tidak terdaftar, when validasi dijalankan, then action mengembalikan error terstruktur tanpa perubahan parsial.
 - [x] Given produk berstatus `ACTIVE`, when payload tidak memiliki gambar yang valid, then produk ditolak.
 - [x] Error validasi dan konflik dikembalikan melalui kontrak `ActionResult`; UI admin berada di luar scope dokumen ini.
 
-Authorization dan mutation terhadap PostgreSQL masih menunggu integration test dengan database test aktif.
+Integration test PostgreSQL untuk create, update, archive, conflict, taxonomy, dan authorization telah lulus dengan database test pada port 5433.
 
 ## 4. Alur Pengguna
 
@@ -187,4 +187,4 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 - Update child memakai sinkronisasi aman, bukan delete-recreate buta, karena varian dapat direferensikan CartItem, OrderItem, atau InventoryMovement.
 - Produk tidak di-hard-delete; archive mempertahankan referensi historis.
 - Asset upload cloud dan audit event ditunda ke scope masing-masing.
-- Risiko tersisa: UI admin dan integration harness PostgreSQL perlu divalidasi pada subtask implementasi berikutnya.
+- Risiko tersisa: UI admin belum termasuk scope; perlindungan varian yang memiliki CartItem, OrderItem, atau InventoryMovement memerlukan integration scenario tambahan sebelum dianggap selesai penuh.
