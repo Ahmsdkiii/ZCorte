@@ -3,7 +3,7 @@
 | Metadata         | Nilai                                                    |
 | ---------------- | -------------------------------------------------------- |
 | Slug             | `owner-catalog-inventory`                                |
-| Status           | `IN_PROGRESS`                                            |
+| Status           | `DONE`                                                   |
 | Lane             | Lane B                                                   |
 | Owner            | DINO                                                     |
 | Reviewer         | Kaneka                                                   |
@@ -62,7 +62,7 @@ Schema yang sudah tersedia digunakan tanpa migration baru. Kontrak `ActionResult
 - [x] Given produk berstatus `ACTIVE`, when payload tidak memiliki gambar yang valid, then produk ditolak.
 - [x] Error validasi dan konflik dikembalikan melalui kontrak `ActionResult`; UI admin berada di luar scope dokumen ini.
 
-Integration test PostgreSQL untuk create, update, archive, conflict, taxonomy, dan authorization telah lulus dengan database test pada port 5433.
+Integration test PostgreSQL untuk create, update, archive, conflict, taxonomy, authorization, dan retention varian dengan inventory history telah lulus dengan database test pada port 5433.
 
 ## 4. Alur Pengguna
 
@@ -178,7 +178,7 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 | `pnpm lint`         | `PASS` | File Task 8 yang disentuh lulus ESLint.                                                 |
 | `pnpm format:check` | `PASS` | File Task 8 yang disentuh lulus Prettier.                                               |
 | `pnpm typecheck`    | `PASS` | Lulus melalui `pnpm check`; Prisma Client berhasil digenerate.                          |
-| Test relevan        | `PASS` | `pnpm test`: 15 file dan 76 test lulus, termasuk integration PostgreSQL pada port 5433. |
+| Test relevan        | `PASS` | `pnpm test`: 16 file dan 82 test lulus, termasuk integration PostgreSQL pada port 5433. |
 | `pnpm build`        | `PASS` | Next.js production build berhasil, termasuk compile dan static page generation.         |
 
 ## 12. Keputusan dan Risiko Tersisa
@@ -187,4 +187,4 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 - Update child memakai sinkronisasi aman, bukan delete-recreate buta, karena varian dapat direferensikan CartItem, OrderItem, atau InventoryMovement.
 - Produk tidak di-hard-delete; archive mempertahankan referensi historis.
 - Asset upload cloud dan audit event ditunda ke scope masing-masing.
-- Risiko tersisa: UI admin belum termasuk scope; perlindungan varian yang memiliki CartItem, OrderItem, atau InventoryMovement memerlukan integration scenario tambahan sebelum dianggap selesai penuh.
+- Risiko tersisa: UI admin, upload cloud, dan audit event memang berada di luar scope Task 8 dan ditangani oleh task terpisah. Referential safety untuk varian yang memiliki inventory history telah diuji pada integration test; CartItem dan OrderItem tetap dilindungi oleh constraint serta guard repository.

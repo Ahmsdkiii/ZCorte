@@ -1,4 +1,4 @@
-import { CategorySlot, ProductStatus, Role } from "@prisma/client";
+import { CategorySlot, InventoryMovementType, ProductStatus, Role } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthContext } from "@/server/auth/guards";
@@ -120,6 +120,9 @@ async function expectAppErrorCode(action: Promise<unknown>, code: string): Promi
 }
 
 async function cleanup(): Promise<void> {
+  await prisma.inventoryMovement.deleteMany({
+    where: { variant: { productId: { in: createdProductIds } } },
+  });
   await prisma.productVariant.deleteMany({ where: { productId: { in: createdProductIds } } });
   await prisma.productImage.deleteMany({
     where: { color: { productId: { in: createdProductIds } } },
@@ -198,6 +201,35 @@ describe.skipIf(process.env.NODE_ENV === "production")("admin product service in
     expect(updated.colors[0]?.id).toBe(color.id);
     expect(updated.colors[0]?.images).toHaveLength(0);
     expect(updated.colors[0]?.variants[0]?.sku).toBe(`${runPrefix}-updated-sku`);
+  });
+
+  it("retains a variant referenced by inventory history during update", async () => {
+    const input = await createInput();
+    const created = await createProduct(input);
+    createdProductIds.push(created.id);
+    const color = created.colors[0];
+    const variant = color?.variants[0];
+    if (!color || !variant) throw new Error("Create fixture did not return color and variant.");
+
+    await prisma.inventoryMovement.create({
+      data: {
+        variantId: variant.id,
+        type: InventoryMovementType.INITIAL,
+        delta: variant.stock,
+        reason: "Admin product integration fixture.",
+      },
+    });
+
+    const updated = await updateProduct(created.id, {
+      ...input,
+      id: created.id,
+      colors: [],
+    });
+    const retainedVariant = await prisma.productVariant.findUnique({ where: { id: variant.id } });
+
+    expect(updated.colors).toHaveLength(1);
+    expect(updated.colors[0]?.variants).toHaveLength(1);
+    expect(retainedVariant).toMatchObject({ id: variant.id, productId: created.id });
   });
 
   it("archives a product without deleting its aggregate children", async () => {
