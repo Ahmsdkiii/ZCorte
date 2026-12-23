@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   AdminDashboardDataDTO,
   AdminOrderStatus,
   AdminProductStatus,
 } from "@/models/types/admin";
+import { adminUpdateProductStatusAction } from "@/actions/admin.actions";
 import {
+  adminExpireOrdersNowAction,
+  adminListOrdersAction,
   adminUpdateOrderStatusAction,
-  adminUpdateProductStatusAction,
-} from "@/actions/admin.actions";
+} from "@/actions/admin-order.actions";
 import { adminCreateProductAction } from "@/actions/admin-product.actions";
 import { notify } from "@/lib/notify";
 
@@ -54,8 +56,13 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
   const [filters, setFilters] = useState({
     orderQuery: "",
     orderStatus: "ALL" as AdminOrderFilter,
+    orderFrom: "",
+    orderTo: "",
+    orderPage: 1,
     productQuery: "",
   });
+  const [serverOrders, setServerOrders] = useState(initialData.orders);
+  const [orderTotal, setOrderTotal] = useState(initialData.orders.length);
 
   const clearFeedback = () => setUi((prev) => ({ ...prev, message: null, error: null }));
 
@@ -63,27 +70,73 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
     setUi((prev) => ({ ...prev, activeTab: tab, isSidebarOpen: false }));
   };
 
+  useEffect(() => {
+    if (ui.activeTab !== "orders") return;
+    const timer = window.setTimeout(() => {
+      startTransition(async () => {
+        const result = await adminListOrdersAction({
+          ...(filters.orderStatus === "ALL" ? {} : { status: filters.orderStatus }),
+          ...(filters.orderQuery ? { query: filters.orderQuery } : {}),
+          ...(filters.orderFrom ? { from: filters.orderFrom } : {}),
+          ...(filters.orderTo ? { to: filters.orderTo } : {}),
+          page: filters.orderPage,
+        });
+        if (result.ok) {
+          setServerOrders(result.data.orders);
+          setOrderTotal(result.data.total);
+          return;
+        }
+        setUi((prev) => ({ ...prev, error: result.message }));
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    ui.activeTab,
+    filters.orderFrom,
+    filters.orderPage,
+    filters.orderQuery,
+    filters.orderStatus,
+    filters.orderTo,
+  ]);
+
   const handleUpdateOrderStatus = async (orderId: string) => {
     clearFeedback();
     startTransition(async () => {
       const result = await adminUpdateOrderStatusAction({
         orderId,
-        status: orderForm.newStatus,
-        shippingCourier: orderForm.courier,
-        trackingNumber: orderForm.tracking,
+        toStatus: orderForm.newStatus,
+        courier: orderForm.courier,
+        trackingNo: orderForm.tracking,
       });
-
-      if (result.success) {
-        const msg = result.message || "Order updated.";
+      if (result.ok) {
+        const msg = "Order updated.";
+        setServerOrders((orders) =>
+          orders.map((order) => (order.id === result.data.id ? result.data : order))
+        );
         setUi((prev) => ({ ...prev, message: msg }));
         setOrderForm((prev) => ({ ...prev, selectedOrder: null }));
         notify.success("Order Updated", msg);
         router.refresh();
-      } else {
-        const msg = result.error || "Failed to update order.";
-        setUi((prev) => ({ ...prev, error: msg }));
-        notify.error("Update Failed", msg);
+        return;
       }
+      setUi((prev) => ({ ...prev, error: result.message }));
+      notify.error("Update Failed", result.message);
+    });
+  };
+
+  const handleExpireOrders = () => {
+    clearFeedback();
+    startTransition(async () => {
+      const result = await adminExpireOrdersNowAction();
+      if (result.ok) {
+        const msg = `${result.data.expiredCount} overdue order(s) expired.`;
+        setUi((prev) => ({ ...prev, message: msg }));
+        notify.success("Expiry Completed", msg);
+        router.refresh();
+        return;
+      }
+      setUi((prev) => ({ ...prev, error: result.message }));
+      notify.error("Expiry Failed", result.message);
     });
   };
 
@@ -131,17 +184,7 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
   };
 
   const derived = useMemo(() => {
-    const oq = filters.orderQuery.trim().toLowerCase();
-    const filteredOrders = initialData.orders.filter((o) => {
-      const matchesStatus = filters.orderStatus === "ALL" || o.status === filters.orderStatus;
-      if (!matchesStatus) return false;
-      if (!oq) return true;
-      return (
-        o.orderNumber.toLowerCase().includes(oq) ||
-        o.customerEmail.toLowerCase().includes(oq) ||
-        o.customerName.toLowerCase().includes(oq)
-      );
-    });
+    const filteredOrders = serverOrders;
 
     const pq = filters.productQuery.trim().toLowerCase();
     const filteredProducts = !pq
@@ -168,7 +211,14 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
       };
     });
 
-    return { filteredOrders, filteredProducts, lowStockProducts, orderStatusSummary };
+    return {
+      filteredOrders,
+      filteredProducts,
+      lowStockProducts,
+      orderStatusSummary,
+      orderPage: filters.orderPage,
+      hasNextOrderPage: filters.orderPage * 20 < orderTotal,
+    };
   }, [filters, initialData.orders, initialData.products]);
 
   return {
@@ -193,10 +243,18 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
     setOrderNewStatus: (newStatus: AdminOrderStatus) =>
       setOrderForm((prev) => ({ ...prev, newStatus })),
     searchOrderQuery: filters.orderQuery,
-    setSearchOrderQuery: (orderQuery: string) => setFilters((prev) => ({ ...prev, orderQuery })),
+    setSearchOrderQuery: (orderQuery: string) =>
+      setFilters((prev) => ({ ...prev, orderQuery, orderPage: 1 })),
     orderStatusFilter: filters.orderStatus,
     setOrderStatusFilter: (orderStatus: AdminOrderFilter) =>
-      setFilters((prev) => ({ ...prev, orderStatus })),
+      setFilters((prev) => ({ ...prev, orderStatus, orderPage: 1 })),
+    orderFrom: filters.orderFrom,
+    setOrderFrom: (orderFrom: string) =>
+      setFilters((prev) => ({ ...prev, orderFrom, orderPage: 1 })),
+    orderTo: filters.orderTo,
+    setOrderTo: (orderTo: string) => setFilters((prev) => ({ ...prev, orderTo, orderPage: 1 })),
+    setOrderPage: (orderPage: number) => setFilters((prev) => ({ ...prev, orderPage })),
+    handleExpireOrders,
     searchProductQuery: filters.productQuery,
     setSearchProductQuery: (productQuery: string) =>
       setFilters((prev) => ({ ...prev, productQuery })),

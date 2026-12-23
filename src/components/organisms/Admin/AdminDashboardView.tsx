@@ -44,6 +44,14 @@ export const AdminDashboardView: FC<AdminDashboardViewProps> = ({ initialData })
     setSearchOrderQuery,
     orderStatusFilter,
     setOrderStatusFilter,
+    orderFrom,
+    setOrderFrom,
+    orderTo,
+    setOrderTo,
+    orderPage,
+    hasNextOrderPage,
+    setOrderPage,
+    handleExpireOrders,
     searchProductQuery,
     setSearchProductQuery,
     filteredOrders,
@@ -134,6 +142,14 @@ export const AdminDashboardView: FC<AdminDashboardViewProps> = ({ initialData })
               onSearchChange={setSearchOrderQuery}
               statusFilter={orderStatusFilter}
               onStatusFilterChange={setOrderStatusFilter}
+              orderFrom={orderFrom}
+              onOrderFromChange={setOrderFrom}
+              orderTo={orderTo}
+              onOrderToChange={setOrderTo}
+              orderPage={orderPage}
+              onOrderPageChange={setOrderPage}
+              hasNextPage={hasNextOrderPage}
+              onExpireOrders={handleExpireOrders}
               selectedOrder={selectedOrder}
               setSelectedOrder={setSelectedOrder}
               courier={orderCourier}

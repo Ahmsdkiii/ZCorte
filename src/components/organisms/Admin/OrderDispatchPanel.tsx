@@ -3,6 +3,7 @@ import type { AdminOrderStatus } from "@/models/types/admin";
 
 interface OrderDispatchPanelProps {
   orderId: string;
+  currentStatus: AdminOrderStatus;
   newStatus: AdminOrderStatus;
   setNewStatus: (status: AdminOrderStatus) => void;
   courier: string;
@@ -14,8 +15,15 @@ interface OrderDispatchPanelProps {
   isPending: boolean;
 }
 
+const NEXT_STATUS: Partial<Record<AdminOrderStatus, AdminOrderStatus>> = {
+  PAID: "PROCESSING",
+  PROCESSING: "SHIPPED",
+  SHIPPED: "COMPLETED",
+};
+
 export const OrderDispatchPanel: FC<OrderDispatchPanelProps> = ({
   orderId,
+  currentStatus,
   newStatus,
   setNewStatus,
   courier,
@@ -26,6 +34,8 @@ export const OrderDispatchPanel: FC<OrderDispatchPanelProps> = ({
   onClose,
   isPending,
 }) => {
+  const canCommit = newStatus !== currentStatus;
+
   return (
     <div className="space-y-4 border border-ink bg-surface-raised p-5">
       <div className="flex items-center justify-between">
@@ -51,12 +61,12 @@ export const OrderDispatchPanel: FC<OrderDispatchPanelProps> = ({
             onChange={(e) => setNewStatus(e.target.value as AdminOrderStatus)}
             className="w-full border border-control bg-surface px-2.5 py-1.5 text-xs focus:border-ink focus:outline-none"
           >
-            <option value="PENDING_PAYMENT">PENDING PAYMENT</option>
-            <option value="PAID">PAID</option>
-            <option value="PROCESSING">PROCESSING</option>
-            <option value="SHIPPED">SHIPPED</option>
-            <option value="COMPLETED">COMPLETED</option>
-            <option value="CANCELLED">CANCELLED</option>
+            <option value={currentStatus}>{currentStatus.replace("_", " ")}</option>
+            {NEXT_STATUS[currentStatus] && (
+              <option value={NEXT_STATUS[currentStatus]}>
+                {NEXT_STATUS[currentStatus]?.replace("_", " ")}
+              </option>
+            )}
           </select>
         </div>
 
@@ -103,7 +113,7 @@ export const OrderDispatchPanel: FC<OrderDispatchPanelProps> = ({
         </button>
         <button
           type="button"
-          disabled={isPending}
+          disabled={isPending || !canCommit}
           onClick={() => onUpdateOrder(orderId)}
           className="border border-button bg-button px-4 py-1.5 text-[10px] font-semibold tracking-wider uppercase text-button-text hover:bg-button-hover disabled:opacity-50"
         >
