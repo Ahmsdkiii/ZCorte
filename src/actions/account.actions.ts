@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/server/db/prisma";
-import { requireUser } from "@/server/auth/guards";
-import { ID_PHONE_REGEX } from "@/lib/validation";
+
 import type { CustomerAccountDataDTO } from "@/models/types/account";
+import { requireUser } from "@/server/auth/guards";
+import { toActionResult } from "@/server/lib/errors";
+import { accountService } from "@/server/services/account.service";
+import type { ActionResult } from "@/lib/action-result";
+import { orderHistoryQuerySchema, profileInputSchema } from "@/validators/account.schema";
 
 export interface AccountActionResult<T = void> {
   success: boolean;
@@ -13,72 +16,36 @@ export interface AccountActionResult<T = void> {
   error?: string;
 }
 
+function toAccountData(
+  user: Awaited<ReturnType<typeof accountService.getProfile>>
+): CustomerAccountDataDTO {
+  return {
+    profile: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      personalizationOptIn: user.personalizationOptIn,
+      createdAt: user.createdAt.toISOString(),
+    },
+    addresses: user.addresses.map((address) => ({ ...address })),
+    orders: [],
+  };
+}
+
 export async function getAccountDataAction(): Promise<AccountActionResult<CustomerAccountDataDTO>> {
   try {
-    const session = await requireUser();
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      include: {
-        addresses: {
-          orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-        },
-        orders: {
-          orderBy: { createdAt: "desc" },
-          include: { items: true },
-        },
-      },
-    });
-
-    if (!user) {
-      return { success: false, error: "User account not found" };
-    }
-
-    const data: CustomerAccountDataDTO = {
-      profile: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        personalizationOptIn: user.personalizationOptIn,
-        createdAt: user.createdAt.toISOString(),
-      },
-      addresses: user.addresses.map((a) => ({
-        id: a.id,
-        recipientName: a.recipientName,
-        phone: a.phone,
-        street: a.street,
-        apartment: a.apartment,
-        city: a.city,
-        province: a.province,
-        postalCode: a.postalCode,
-        isDefault: a.isDefault,
-      })),
-      orders: user.orders.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        status: o.status,
-        total: o.total,
-        shippingCost: o.shippingCost,
-        courierName: o.shippingCourier,
-        trackingNumber: o.trackingNumber,
-        createdAt: o.createdAt.toISOString(),
-        items: o.items.map((i) => ({
-          id: i.id,
-          productName: i.nameSnapshot,
-          colorName: i.colorSnapshot,
-          size: i.sizeSnapshot,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          subtotal: i.unitPrice * i.quantity,
-          image: null,
-        })),
-      })),
-    };
-
-    return { success: true, data };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load account data";
-    return { success: false, error: msg };
+    const userId = (await requireUser()).userId;
+    const [user, history] = await Promise.all([
+      accountService.getProfile(userId),
+      accountService.getOrderHistory(userId, { page: 1, limit: 50 }),
+    ]);
+    return { success: true, data: { ...toAccountData(user), orders: history.orders } };
+  } catch (error) {
+    const result = toActionResult<CustomerAccountDataDTO>(error);
+    return result.ok
+      ? { success: true, data: result.data }
+      : { success: false, error: result.message };
   }
 }
 
@@ -87,27 +54,27 @@ export async function updateProfileAction(formData: {
   phone?: string;
   personalizationOptIn?: boolean;
 }): Promise<AccountActionResult> {
-  const name = formData.name.trim();
-  const phone = formData.phone?.trim() || null;
-  const personalizationOptIn = Boolean(formData.personalizationOptIn);
-
-  if (!name || name.length < 2) {
-    return { success: false, error: "Name must be at least 2 characters long" };
-  }
-  if (phone && !ID_PHONE_REGEX.test(phone)) {
-    return { success: false, error: "Invalid Indonesian phone format (+62/08...)" };
-  }
-
   try {
-    const session = await requireUser();
-    await prisma.user.update({
-      where: { id: session.userId },
-      data: { name, phone, personalizationOptIn },
-    });
+    const input = profileInputSchema.parse(formData);
+    await accountService.updateProfile((await requireUser()).userId, input);
     revalidatePath("/account");
-    return { success: true, message: "Profile updated successfully" };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to update profile";
-    return { success: false, error: msg };
+    return { success: true, message: "Profile updated successfully." };
+  } catch (error) {
+    const result = toActionResult(error);
+    return result.ok ? { success: true } : { success: false, error: result.message };
+  }
+}
+
+export async function getOrderHistoryAction(
+  query: { page?: number; limit?: number } = {}
+): Promise<ActionResult<Awaited<ReturnType<typeof accountService.getOrderHistory>>>> {
+  try {
+    const input = orderHistoryQuerySchema.parse(query);
+    return {
+      ok: true,
+      data: await accountService.getOrderHistory((await requireUser()).userId, input),
+    };
+  } catch (error) {
+    return toActionResult(error);
   }
 }

@@ -42,7 +42,7 @@ Gunakan slug resmi pada tabel berikut untuk mencegah duplikasi dokumen antar dev
 | `product-search`                 | Pencarian Produk (`ILIKE` + Trigram)                   | FR-004                         | Lane A     | `IN_PROGRESS` |
 | `product-detail`                 | Halaman Detail Produk (PDP) & Galeri                   | FR-005                         | Lane A     | `NOT_STARTED` |
 | `bag`                            | Guest Bag, Server Cart & Merge saat Login              | FR-006                         | Lane A     | `NOT_STARTED` |
-| `auth-and-profile`               | Registrasi, Login, Profil & Buku Alamat                | FR-010, FR-011                 | Lane A     | `NOT_STARTED` |
+| `auth-and-profile`               | Registrasi, Login, Profil & Buku Alamat                | FR-010, FR-011                 | Lane A + B | `IN_PROGRESS` |
 | `wishlist-and-reviews`           | Wishlist & Review Pembeli Terverifikasi                | FR-012, FR-013                 | Lane A     | `NOT_STARTED` |
 | `checkout-place-order`           | Checkout, Reservasi Stok Atomik & Expiry               | FR-007, FR-009                 | Lane B     | `IN_PROGRESS` |
 | `payment-simulated`              | Pembayaran Simulasi R0 & Retry Payment                 | FR-008                         | Lane B     | `IN_PROGRESS` |
