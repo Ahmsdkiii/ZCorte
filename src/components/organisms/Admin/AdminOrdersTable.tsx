@@ -10,6 +10,14 @@ interface AdminOrdersTableProps {
   onSearchChange: (q: string) => void;
   statusFilter: AdminOrderFilter;
   onStatusFilterChange: (status: AdminOrderFilter) => void;
+  orderFrom: string;
+  onOrderFromChange: (value: string) => void;
+  orderTo: string;
+  onOrderToChange: (value: string) => void;
+  orderPage: number;
+  onOrderPageChange: (page: number) => void;
+  hasNextPage: boolean;
+  onExpireOrders: () => void;
   selectedOrder: string | null;
   setSelectedOrder: (id: string | null) => void;
   courier: string;
@@ -22,6 +30,12 @@ interface AdminOrdersTableProps {
   isPending: boolean;
 }
 
+const NEXT_STATUS: Partial<Record<AdminOrderStatus, AdminOrderStatus>> = {
+  PAID: "PROCESSING",
+  PROCESSING: "SHIPPED",
+  SHIPPED: "COMPLETED",
+};
+
 const FILTER_OPTIONS: ReadonlyArray<{ value: AdminOrderFilter; label: string }> = [
   { value: "ALL", label: "All" },
   { value: "PENDING_PAYMENT", label: "Pending" },
@@ -29,6 +43,8 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: AdminOrderFilter; label: string }> 
   { value: "PROCESSING", label: "Processing" },
   { value: "SHIPPED", label: "Shipped" },
   { value: "COMPLETED", label: "Completed" },
+  { value: "CANCELLED", label: "Cancelled" },
+  { value: "EXPIRED", label: "Expired" },
 ];
 
 function getStatusBadgeClass(status: AdminOrderStatus): string {
@@ -52,6 +68,14 @@ export const AdminOrdersTable: FC<AdminOrdersTableProps> = ({
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
+  orderFrom,
+  onOrderFromChange,
+  orderTo,
+  onOrderToChange,
+  orderPage,
+  onOrderPageChange,
+  hasNextPage,
+  onExpireOrders,
   selectedOrder,
   setSelectedOrder,
   courier,
@@ -63,6 +87,8 @@ export const AdminOrdersTable: FC<AdminOrdersTableProps> = ({
   onUpdateOrder,
   isPending,
 }) => {
+  const selected = orders.find((order) => order.id === selectedOrder);
+
   return (
     <section aria-labelledby="orders-table-heading" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -86,24 +112,52 @@ export const AdminOrdersTable: FC<AdminOrdersTableProps> = ({
       </div>
 
       {/* STATUS FILTER CHIPS */}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter orders by status">
-        {FILTER_OPTIONS.map((opt) => {
-          const active = statusFilter === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onStatusFilterChange(opt.value)}
-              className={`border px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                active
-                  ? "border-cinematic-bg bg-cinematic-bg text-cinematic-text"
-                  : "border-line bg-surface-raised text-muted hover:border-ink hover:text-ink"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter orders by status">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = statusFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onStatusFilterChange(opt.value)}
+                className={`border px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                  active
+                    ? "border-cinematic-bg bg-cinematic-bg text-cinematic-text"
+                    : "border-line bg-surface-raised text-muted hover:border-ink hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        <label className="grid gap-1 text-[10px] font-semibold uppercase text-muted">
+          From
+          <input
+            type="date"
+            value={orderFrom}
+            onChange={(event) => onOrderFromChange(event.target.value)}
+            className="border border-control bg-surface px-2 py-1.5 text-xs text-ink"
+          />
+        </label>
+        <label className="grid gap-1 text-[10px] font-semibold uppercase text-muted">
+          To
+          <input
+            type="date"
+            value={orderTo}
+            onChange={(event) => onOrderToChange(event.target.value)}
+            className="border border-control bg-surface px-2 py-1.5 text-xs text-ink"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={onExpireOrders}
+          className="border border-control px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] uppercase text-ink hover:border-ink disabled:opacity-50"
+        >
+          {isPending ? "Working..." : "Expire overdue"}
+        </button>
       </div>
 
       <div className="overflow-x-auto border border-line bg-surface-raised">
@@ -163,18 +217,22 @@ export const AdminOrdersTable: FC<AdminOrdersTableProps> = ({
                     {formatIDR(o.total)}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedOrder(o.id);
-                        setCourier(o.shippingCourier || "");
-                        setTracking(o.trackingNumber || "");
-                        setNewStatus(o.status);
-                      }}
-                      className="border border-control bg-surface px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-ink hover:border-ink"
-                    >
-                      Manage
-                    </button>
+                    {NEXT_STATUS[o.status] ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedOrder(o.id);
+                          setCourier(o.shippingCourier || "");
+                          setTracking(o.trackingNumber || "");
+                          setNewStatus(NEXT_STATUS[o.status] ?? o.status);
+                        }}
+                        className="border border-control bg-surface px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-ink hover:border-ink"
+                      >
+                        Manage
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-muted">—</span>
+                    )}
                   </td>
                 </tr>
               ))
@@ -183,9 +241,32 @@ export const AdminOrdersTable: FC<AdminOrdersTableProps> = ({
         </table>
       </div>
 
+      <div className="flex items-center justify-end gap-2" aria-label="Orders pagination">
+        <button
+          type="button"
+          disabled={isPending || orderPage === 1}
+          onClick={() => onOrderPageChange(orderPage - 1)}
+          className="border border-control px-3 py-1.5 text-[10px] font-semibold uppercase disabled:opacity-50"
+        >
+          Previous
+        </button>
+        <span className="text-[10px] font-semibold tracking-wider uppercase text-muted">
+          Page {orderPage}
+        </span>
+        <button
+          type="button"
+          disabled={isPending || !hasNextPage}
+          onClick={() => onOrderPageChange(orderPage + 1)}
+          className="border border-control px-3 py-1.5 text-[10px] font-semibold uppercase disabled:opacity-50"
+        >
+          Next
+        </button>
+      </div>
+
       {selectedOrder && (
         <OrderDispatchPanel
           orderId={selectedOrder}
+          currentStatus={selected?.status ?? newStatus}
           newStatus={newStatus}
           setNewStatus={setNewStatus}
           courier={courier}
