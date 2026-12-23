@@ -72,14 +72,14 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
 
     startTransition(async () => {
       const result = await createAddressAction(data);
-      if (result.success) {
-        const msg = result.message || "Address created.";
+      if (result.ok) {
+        const msg = "Address created.";
         setAddressMessage(msg);
         notify.success("Address Saved", msg);
         setIsAddingAddress(false);
         router.refresh();
       } else {
-        const msg = result.error || "Failed to add address.";
+        const msg = result.ok ? "" : result.message;
         setAddressError(msg);
         notify.error("Address Error", msg);
       }
@@ -92,14 +92,14 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
 
     startTransition(async () => {
       const result = await setDefaultAddressAction(addressId);
-      if (result.success) {
+      if (result.ok) {
         notify.success(
           "Default Address Updated",
           "Your primary delivery address has been updated."
         );
         router.refresh();
       } else {
-        const msg = result.error || "Failed to set default.";
+        const msg = result.ok ? "" : result.message;
         setAddressError(msg);
         notify.error("Update Failed", msg);
       }
@@ -121,11 +121,11 @@ export function useAccountViewModel(initialData: CustomerAccountDataDTO) {
 
     startTransition(async () => {
       const result = await deleteAddressAction(addressId);
-      if (result.success) {
+      if (result.ok) {
         notify.success("Address Removed", "Delivery address has been deleted.");
         router.refresh();
       } else {
-        const msg = result.error || "Failed to remove address.";
+        const msg = result.ok ? "" : result.message;
         setAddressError(msg);
         notify.error("Remove Failed", msg);
       }
