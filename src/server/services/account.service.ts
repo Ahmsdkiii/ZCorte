@@ -14,17 +14,13 @@ export const accountService = {
   },
 
   async updateProfile(userId: string, input: ProfileInput) {
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        name: input.name,
-        phone: input.phone || null,
-        ...(input.personalizationOptIn !== undefined
-          ? { personalizationOptIn: input.personalizationOptIn }
-          : {}),
-      },
+    return accountRepository.updateUser(userId, {
+      name: input.name,
+      phone: input.phone || null,
+      ...(input.personalizationOptIn !== undefined
+        ? { personalizationOptIn: input.personalizationOptIn }
+        : {}),
     });
-    return user;
   },
 
   async getOrderHistory(userId: string, query: OrderHistoryQuery) {

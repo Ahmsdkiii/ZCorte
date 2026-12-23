@@ -29,8 +29,11 @@ export const CustomerAccountView: FC<CustomerAccountViewProps> = ({ initialData 
     addressError,
     isAddingAddress,
     setIsAddingAddress,
+    editingAddress,
+    setEditingAddress,
     handleUpdateProfile,
     handleCreateAddress,
+    handleUpdateAddress,
     handleSetDefaultAddress,
     handleDeleteAddress,
   } = useAccountViewModel(initialData);
@@ -90,7 +93,10 @@ export const CustomerAccountView: FC<CustomerAccountViewProps> = ({ initialData 
             error={addressError}
             isAddingAddress={isAddingAddress}
             setIsAddingAddress={setIsAddingAddress}
+            editingAddress={editingAddress}
+            setEditingAddress={setEditingAddress}
             onCreateAddress={handleCreateAddress}
+            onUpdateAddress={handleUpdateAddress}
             onSetDefault={handleSetDefaultAddress}
             onDelete={handleDeleteAddress}
           />

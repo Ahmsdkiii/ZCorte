@@ -43,6 +43,10 @@ export const accountRepository = {
     });
   },
 
+  updateUser(userId: string, data: Prisma.UserUpdateInput, db: AccountDbClient = prisma) {
+    return db.user.update({ where: { id: userId }, data });
+  },
+
   findOrders(userId: string, skip: number, take: number, db: AccountDbClient) {
     return db.order.findMany({
       where: { userId },
