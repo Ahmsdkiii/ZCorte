@@ -87,9 +87,10 @@ export function CinemaStoryPinned({
           <p className="eyebrow text-cinematic-muted">{eyebrow}</p>
           <a
             href={skipTarget}
-            className="flex min-h-11 items-center text-[10px] tracking-[0.08em] text-cinematic-text hover:underline"
+            className="flex min-h-11 items-center gap-1.5 text-[10px] tracking-[0.08em] text-cinematic-text hover:underline"
           >
-            {skipLabel} &searr;
+            <span>{skipLabel}</span>
+            <span aria-hidden="true">↘</span>
           </a>
         </div>
 
@@ -131,7 +132,7 @@ export function CinemaStoryPinned({
                   <div
                     aria-hidden="true"
                     className={cn(
-                      "pointer-events-none absolute inset-[10%_7%_7%] z-1 transition-all duration-700 ease-apex md:inset-[22%_8%_18%]",
+                      "pointer-events-none absolute inset-x-4 top-[112px] bottom-[74px] z-1 transition-all duration-700 ease-apex md:inset-x-[clamp(16px,3vw,48px)] md:top-[188px] md:bottom-[86px]",
                       isActive ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"
                     )}
                   >
@@ -145,7 +146,7 @@ export function CinemaStoryPinned({
                   </div>
                 </div>
 
-                <div className="absolute bottom-[84px] left-0 z-5 max-w-[780px] px-gutter md:bottom-[104px]">
+                <div className="absolute bottom-[92px] left-0 z-5 max-w-[780px] px-gutter md:bottom-[114px]">
                   <p
                     className={cn(
                       "eyebrow text-cinematic-muted transition-all duration-700 delay-75 ease-apex",

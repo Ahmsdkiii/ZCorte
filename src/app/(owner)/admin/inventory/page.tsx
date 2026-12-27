@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function AdminInventoryPage() {
   const result = await getAdminInventoryDataAction();
   if (!result.success || !result.data) {
-    redirect("/login?callbackUrl=/admin/inventory");
+    redirect("/admin/login?callbackUrl=/admin/inventory");
   }
 
   return <AdminInventoryView initialData={result.data} />;

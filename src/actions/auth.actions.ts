@@ -12,6 +12,12 @@ import {
   recordAuthFailure,
   resetAuthRateLimit,
 } from "@/server/lib/rate-limit";
+import {
+  type AuthPortal,
+  getPortalMismatchMessage,
+  isPortalAllowedForRole,
+  parseAuthPortal,
+} from "@/models/domain/authPortalRules";
 
 interface AuthActionResult {
   success: boolean;
@@ -28,9 +34,11 @@ interface AuthActionResult {
 export async function loginAction(formData: {
   email: string;
   password: string;
+  portal?: AuthPortal;
 }): Promise<AuthActionResult> {
   const email = formData.email.trim().toLowerCase();
   const password = formData.password;
+  const portal = parseAuthPortal(formData.portal) ?? "customer";
 
   if (!email || !email.includes("@")) {
     return {
@@ -64,9 +72,17 @@ export async function loginAction(formData: {
       };
     }
 
+    if (!isPortalAllowedForRole(portal, user.role)) {
+      return {
+        success: false,
+        message: getPortalMismatchMessage(portal),
+      };
+    }
+
     await signIn("credentials", {
       email,
       password,
+      portal,
       redirect: false,
     });
     await resetAuthRateLimit("login", email);

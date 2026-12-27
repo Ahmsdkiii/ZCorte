@@ -14,7 +14,7 @@ export default async function AdminPage() {
   const result = await getAdminDashboardDataAction();
 
   if (!result.success || !result.data) {
-    redirect("/login?callbackUrl=/admin");
+    redirect("/admin/login?callbackUrl=/admin");
   }
 
   return <AdminDashboardView initialData={result.data} />;

@@ -16,7 +16,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function AdminAuditPage() {
   const result = await getAdminAuditLogsAction();
   if (!result.success || !result.data) {
-    redirect("/login?callbackUrl=/admin/audit");
+    redirect("/admin/login?callbackUrl=/admin/audit");
   }
 
   return <AdminAuditView logs={result.data} />;

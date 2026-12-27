@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
+import { isPortalAllowedForRole, parseAuthPortal } from "@/models/domain/authPortalRules";
 import { prisma } from "@/server/db/prisma";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -19,11 +20,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        portal: { label: "Portal", type: "text" },
       },
       async authorize(credentials) {
         const email =
           typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
+        const portal = parseAuthPortal(credentials?.portal);
 
         if (!email || !password) {
           return null;
@@ -41,6 +44,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         });
 
         if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+          return null;
+        }
+
+        if (portal && !isPortalAllowedForRole(portal, user.role)) {
           return null;
         }
 

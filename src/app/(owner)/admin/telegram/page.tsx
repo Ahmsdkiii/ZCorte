@@ -17,7 +17,7 @@ export default async function AdminTelegramPage() {
   const result = await getTelegramSimulatorDataAction();
 
   if (!result.success || !result.data) {
-    redirect("/login?callbackUrl=/admin/telegram");
+    redirect("/admin/login?callbackUrl=/admin/telegram");
   }
 
   return <TelegramSimulatorView initialData={result.data} />;
