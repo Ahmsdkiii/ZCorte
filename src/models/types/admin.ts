@@ -36,6 +36,13 @@ export interface AdminOrderDTO {
   createdAt: string;
 }
 
+export interface AdminOrderListDTO {
+  orders: AdminOrderDTO[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface AdminOwnerDTO {
   name: string;
   email: string;
