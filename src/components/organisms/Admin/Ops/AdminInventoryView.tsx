@@ -31,8 +31,8 @@ export const AdminInventoryView: FC<AdminInventoryViewProps> = ({ initialData })
 
   const filteredVariants = useMemo(() => {
     const q = filter.search.trim().toLowerCase();
-    return initialData.variants.filter((v) => {
-      if (filter.onlyLowStock && v.stock > v.lowStockThreshold) return false;
+    const source = filter.onlyLowStock ? initialData.lowStockVariants : initialData.variants;
+    return source.filter((v) => {
       if (!q) return true;
       return (
         v.sku.toLowerCase().includes(q) ||
@@ -40,7 +40,7 @@ export const AdminInventoryView: FC<AdminInventoryViewProps> = ({ initialData })
         v.colorName.toLowerCase().includes(q)
       );
     });
-  }, [initialData.variants, filter]);
+  }, [initialData.lowStockVariants, initialData.variants, filter]);
 
   const openAdjust = (variant: InventoryVariantDTO) => {
     setAdjustForm({
@@ -60,19 +60,20 @@ export const AdminInventoryView: FC<AdminInventoryViewProps> = ({ initialData })
     startTransition(async () => {
       const result = await adjustVariantStockAction({
         variantId: selected.id,
+        expectedStock: selected.stock,
         newStock: Number.parseInt(newStock, 10),
         lowStockThreshold: Number.parseInt(threshold, 10),
         reason,
       });
 
-      if (result.success) {
-        const msg = result.message || "Inventory updated.";
+      if (result.ok) {
+        const msg = result.data.message;
         setFeedback({ message: msg, error: null });
         notify.success("Inventory Adjusted", msg);
         setAdjustForm((prev) => ({ ...prev, selected: null }));
         router.refresh();
       } else {
-        const msg = result.error || "Failed to update inventory.";
+        const msg = result.message || "Failed to update inventory.";
         setFeedback({ message: null, error: msg });
         notify.error("Adjustment Failed", msg);
       }

@@ -9,6 +9,10 @@ export interface InventoryVariantDTO {
   lowStockThreshold: number;
 }
 
+export interface InventoryLowStockDTO extends InventoryVariantDTO {
+  categoryName: string;
+}
+
 export interface InventoryMovementDTO {
   id: string;
   sku: string;
@@ -22,6 +26,7 @@ export interface InventoryMovementDTO {
 
 export interface AdminInventoryDataDTO {
   variants: InventoryVariantDTO[];
+  lowStockVariants: InventoryVariantDTO[];
   movements: InventoryMovementDTO[];
 }
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AuditChannel, OrderStatus, ProductStatus } from "@prisma/client";
+import { AuditChannel, OrderStatus } from "@prisma/client";
 import {
   formatHelpMessage,
   formatLowStockMessage,
@@ -12,26 +12,20 @@ import {
   parseTelegramCommand,
 } from "@/models/domain/telegramFormatter";
 import { prisma } from "@/server/db/prisma";
+import { inventoryService } from "@/server/services/inventory.service";
 import { reportService } from "@/server/services/report.service";
 
 async function queryLowStock(timestampWib: string) {
-  const variants = await prisma.productVariant.findMany({
-    where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: 5 } },
-    orderBy: [{ stock: "asc" }, { sku: "asc" }],
-    include: {
-      product: { select: { name: true, category: { select: { name: true } } } },
-      color: { select: { name: true } },
-    },
-  });
+  const variants = await inventoryService.listLow({ activeOnly: true, limit: 15 });
 
   return formatLowStockMessage(
-    variants.map((v) => ({
-      productName: v.product.name,
-      categoryName: v.product.category.name,
-      colorName: v.color.name,
-      size: v.size,
-      stock: v.stock,
-      threshold: v.lowStockThreshold,
+    variants.map((variant) => ({
+      productName: variant.productName,
+      categoryName: variant.categoryName,
+      colorName: variant.colorName,
+      size: variant.size,
+      stock: variant.stock,
+      threshold: variant.lowStockThreshold,
     })),
     timestampWib
   );
