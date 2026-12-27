@@ -7,58 +7,12 @@ import {
   formatOrderDetailMessage,
   formatRecentOrdersMessage,
   formatSalesReportMessage,
+  formatTopProductsMessage,
   formatWibTimestamp,
   parseTelegramCommand,
 } from "@/models/domain/telegramFormatter";
 import { prisma } from "@/server/db/prisma";
-
-const VERIFIED_ORDER_STATUSES: OrderStatus[] = [
-  OrderStatus.PAID,
-  OrderStatus.PROCESSING,
-  OrderStatus.SHIPPED,
-  OrderStatus.COMPLETED,
-];
-
-async function querySalesPeriod(days: number, periodLabel: string, timestampWib: string) {
-  const now = new Date();
-  const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-  const prevStart = new Date(start.getTime() - days * 24 * 60 * 60 * 1000);
-
-  const [currentAgg, prevAgg, pending, paid, processing, completed] = await Promise.all([
-    prisma.order.aggregate({
-      where: { status: { in: VERIFIED_ORDER_STATUSES }, createdAt: { gte: start } },
-      _sum: { total: true },
-      _count: { id: true },
-    }),
-    prisma.order.aggregate({
-      where: {
-        status: { in: VERIFIED_ORDER_STATUSES },
-        createdAt: { gte: prevStart, lt: start },
-      },
-      _sum: { total: true },
-    }),
-    prisma.order.count({ where: { status: OrderStatus.PENDING_PAYMENT } }),
-    prisma.order.count({ where: { status: OrderStatus.PAID } }),
-    prisma.order.count({ where: { status: OrderStatus.PROCESSING } }),
-    prisma.order.count({ where: { status: OrderStatus.COMPLETED } }),
-  ]);
-
-  const verifiedSales = currentAgg._sum.total ?? 0;
-  const orderCount = currentAgg._count.id ?? 0;
-
-  return formatSalesReportMessage({
-    periodLabel,
-    verifiedSales,
-    orderCount,
-    averageOrderValue: orderCount > 0 ? Math.round(verifiedSales / orderCount) : 0,
-    pendingPaymentCount: pending,
-    paidCount: paid,
-    processingCount: processing,
-    completedCount: completed,
-    previousPeriodSales: prevAgg._sum.total ?? 0,
-    timestampWib,
-  });
-}
+import { reportService } from "@/server/services/report.service";
 
 async function queryLowStock(timestampWib: string) {
   const variants = await prisma.productVariant.findMany({
@@ -107,32 +61,19 @@ async function queryOrdersList(
   );
 }
 
-async function queryTopProducts(timestampWib: string): Promise<string> {
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const grouped = await prisma.orderItem.groupBy({
-    by: ["nameSnapshot"],
-    where: { order: { status: { in: VERIFIED_ORDER_STATUSES }, createdAt: { gte: since } } },
-    _sum: { quantity: true },
-    orderBy: { _sum: { quantity: "desc" } },
-    take: 5,
-  });
-
-  if (grouped.length === 0) {
-    return `TOP PRODUCTS (30 DAYS)\nNo verified sales recorded in the last 30 days.\nUpdated: ${timestampWib}`;
-  }
-
-  const lines = ["TOP PRODUCTS (LAST 30 DAYS)"];
-  grouped.forEach((row, idx) => {
-    lines.push(`${idx + 1}. ${row.nameSnapshot} — ${row._sum.quantity ?? 0} units sold`);
-  });
-  lines.push(`Updated: ${timestampWib}`);
-  return lines.join("\n");
+async function getSalesReport(
+  period: "today" | "7d" | "30d",
+  timestampWib: string,
+  now: Date
+): Promise<string> {
+  const summary = await reportService.getSalesSummary(period, now);
+  return formatSalesReportMessage({ ...summary, timestampWib });
 }
 
 export const telegramSimulatorService = {
-  async runCommand(rawCommand: string, actorUserId: string): Promise<string> {
+  async runCommand(rawCommand: string, actorUserId: string, now = new Date()): Promise<string> {
     const { command, arg } = parseTelegramCommand(rawCommand);
-    const timestampWib = formatWibTimestamp();
+    const timestampWib = formatWibTimestamp(now);
     let reply = "";
 
     switch (command) {
@@ -141,18 +82,18 @@ export const telegramSimulatorService = {
         reply = formatHelpMessage();
         break;
       case "/sales_today":
-        reply = await querySalesPeriod(1, "Today (24h)", timestampWib);
+        reply = await getSalesReport("today", timestampWib, now);
         break;
       case "/sales_week":
-        reply = await querySalesPeriod(7, "Last 7 Days", timestampWib);
+        reply = await getSalesReport("7d", timestampWib, now);
         break;
       case "/sales_month":
-        reply = await querySalesPeriod(30, "Last 30 Days", timestampWib);
+        reply = await getSalesReport("30d", timestampWib, now);
         break;
       case "/dashboard":
       case "/summary": {
         const [sales, lowStock, pending] = await Promise.all([
-          querySalesPeriod(1, "Daily Digest", timestampWib),
+          getSalesReport("today", timestampWib, now),
           queryLowStock(timestampWib),
           queryOrdersList(
             [OrderStatus.PAID, OrderStatus.PENDING_PAYMENT],
@@ -178,7 +119,7 @@ export const telegramSimulatorService = {
         );
         break;
       case "/top_products":
-        reply = await queryTopProducts(timestampWib);
+        reply = formatTopProductsMessage(await reportService.getTopProducts(now), timestampWib);
         break;
       case "/order": {
         if (!arg) {
@@ -220,7 +161,7 @@ export const telegramSimulatorService = {
         channel: AuditChannel.SIMULATOR,
         action: "TELEGRAM_COMMAND",
         entity: command || "UNKNOWN",
-        metadata: { rawCommand, executedAt: new Date().toISOString() },
+        metadata: { rawCommand, executedAt: now.toISOString() },
       },
     });
 

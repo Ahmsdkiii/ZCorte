@@ -1,39 +1,39 @@
 import type { FC } from "react";
 import { Banknote, CheckCircle2, Clock3, TrendingUp } from "lucide-react";
-import type { AdminKpiDTO } from "@/models/types/admin";
+import type { ReportSalesSummaryDTO } from "@/models/types/report";
 import { formatIDR } from "@/lib/utils";
 
 interface AdminKpiSectionProps {
-  kpi: AdminKpiDTO;
+  summary: ReportSalesSummaryDTO;
 }
 
-export const AdminKpiSection: FC<AdminKpiSectionProps> = ({ kpi }) => {
+export const AdminKpiSection: FC<AdminKpiSectionProps> = ({ summary }) => {
   const cards = [
     {
-      title: "TOTAL REVENUE",
-      value: formatIDR(kpi.totalRevenue),
-      subtitle: "Verified paid & completed orders",
+      title: "VERIFIED SALES",
+      value: formatIDR(summary.verifiedSales),
+      subtitle: `${summary.periodLabel} · ${summary.previousPeriodChangePercent >= 0 ? "+" : ""}${summary.previousPeriodChangePercent}% vs previous`,
       icon: Banknote,
       highlight: true,
     },
     {
-      title: "PAID ORDERS",
-      value: kpi.paidOrdersCount.toString(),
-      subtitle: "Successfully settled transactions",
+      title: "PAID PAYMENTS",
+      value: summary.orderCount.toString(),
+      subtitle: "Successful payments in this period",
       icon: CheckCircle2,
       highlight: false,
     },
     {
-      title: "PENDING SETTLEMENT",
-      value: kpi.pendingOrdersCount.toString(),
-      subtitle: "Awaiting customer payment",
+      title: "REFUNDS PENDING",
+      value: formatIDR(summary.refundPendingAmount),
+      subtitle: "Shown separately from verified sales",
       icon: Clock3,
       highlight: false,
     },
     {
       title: "AVERAGE ORDER VALUE",
-      value: formatIDR(kpi.averageOrderValue),
-      subtitle: "Mean acquisition basket",
+      value: formatIDR(summary.averageOrderValue),
+      subtitle: "Per paid payment",
       icon: TrendingUp,
       highlight: false,
     },

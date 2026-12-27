@@ -1,14 +1,9 @@
+import type { ReportDashboardDTO } from "@/models/types/report";
+
 export type AdminProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
 export type AdminOrderStatus =
   "PENDING_PAYMENT" | "PAID" | "PROCESSING" | "SHIPPED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-
-export interface AdminKpiDTO {
-  totalRevenue: number;
-  paidOrdersCount: number;
-  pendingOrdersCount: number;
-  averageOrderValue: number;
-}
 
 export interface AdminProductDTO {
   id: string;
@@ -50,7 +45,7 @@ export interface AdminOwnerDTO {
 
 export interface AdminDashboardDataDTO {
   owner: AdminOwnerDTO;
-  kpi: AdminKpiDTO;
+  report: ReportDashboardDTO;
   products: AdminProductDTO[];
   orders: AdminOrderDTO[];
 }

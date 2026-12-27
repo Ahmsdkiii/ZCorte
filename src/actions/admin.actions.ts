@@ -1,9 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { OrderStatus, Role, ProductStatus } from "@prisma/client";
+import { Role, ProductStatus } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import { requireRole } from "@/server/auth/guards";
+import type { ActionResult } from "@/lib/action-result";
+import type { ReportSalesSummaryDTO } from "@/models/types/report";
+import { toActionResult } from "@/server/lib/errors";
+import { reportService } from "@/server/services/report.service";
 import type {
   AdminDashboardDataDTO,
   AdminOrderStatus,
@@ -27,15 +32,8 @@ export async function getAdminDashboardDataAction(): Promise<
   try {
     const session = await requireOwner();
 
-    const [paidOrdersAggregate, pendingCount, orders, products] = await Promise.all([
-      prisma.order.aggregate({
-        where: { status: { in: [OrderStatus.PAID, OrderStatus.COMPLETED] } },
-        _sum: { total: true },
-        _count: { id: true },
-      }),
-      prisma.order.count({
-        where: { status: OrderStatus.PENDING_PAYMENT },
-      }),
+    const [report, orders, products] = await Promise.all([
+      reportService.getDashboard("today", 30),
       prisma.order.findMany({
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -59,21 +57,12 @@ export async function getAdminDashboardDataAction(): Promise<
       }),
     ]);
 
-    const totalRevenue = paidOrdersAggregate._sum.total || 0;
-    const paidOrdersCount = paidOrdersAggregate._count.id || 0;
-    const averageOrderValue = paidOrdersCount > 0 ? Math.round(totalRevenue / paidOrdersCount) : 0;
-
     const data: AdminDashboardDataDTO = {
       owner: {
         name: session.name || "ZCorté Owner",
         email: session.email,
       },
-      kpi: {
-        totalRevenue,
-        paidOrdersCount,
-        pendingOrdersCount: pendingCount,
-        averageOrderValue,
-      },
+      report,
       products: products.map((p) => {
         const totalStock = p.variants.reduce(
           (acc: number, v: { stock: number }) => acc + v.stock,
@@ -112,6 +101,23 @@ export async function getAdminDashboardDataAction(): Promise<
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to load admin data";
     return { success: false, error: msg };
+  }
+}
+
+const reportPeriodSchema = z.enum(["today", "7d", "30d"]);
+
+export async function getAdminReportAction(
+  input: unknown
+): Promise<ActionResult<ReportSalesSummaryDTO>> {
+  const parsed = reportPeriodSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, code: "VALIDATION_ERROR", message: "Invalid report period." };
+  }
+
+  try {
+    return { ok: true, data: await reportService.getSalesSummary(parsed.data) };
+  } catch (error) {
+    return toActionResult(error);
   }
 }
 
