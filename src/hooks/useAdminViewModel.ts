@@ -117,13 +117,13 @@ export function useAdminViewModel(initialData: AdminDashboardDataDTO) {
     clearFeedback();
     startTransition(async () => {
       const result = await adminCreateProductAction(formData);
-      if (result.success) {
-        const msg = result.message || "Product created successfully.";
+      if (result.ok) {
+        const msg = "Product created successfully.";
         setUi((prev) => ({ ...prev, message: msg, isProductModalOpen: false }));
         notify.success("Product Created", msg);
         router.refresh();
       } else {
-        const msg = result.error || "Failed to create product.";
+        const msg = result.message || "Failed to create product.";
         setUi((prev) => ({ ...prev, error: msg }));
         notify.error("Creation Failed", msg);
       }

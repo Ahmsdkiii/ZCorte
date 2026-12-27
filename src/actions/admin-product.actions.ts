@@ -1,105 +1,125 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Role, ProductStatus, ProductFit } from "@prisma/client";
-import { prisma } from "@/server/db/prisma";
-import { requireRole } from "@/server/auth/guards";
-import type { AdminActionResult } from "@/actions/admin.actions";
 
-export async function adminCreateProductAction(params: {
+import type { ActionResult } from "@/lib/action-result";
+import { toActionResult } from "@/server/lib/errors";
+import {
+  archiveProduct,
+  createProduct,
+  updateProduct,
+} from "@/server/services/admin-product.service";
+import {
+  adminArchiveProductInputSchema,
+  adminProductInputSchema,
+  type AdminProductInput,
+} from "@/validators/admin-product.schema";
+
+export interface AdminProductMutationDTO {
+  id: string;
+  slug: string;
   name: string;
-  price: number;
-  description: string;
-  collectionSlug: string;
-  categorySlug: string;
-  material: string;
-  fit: "SLIM" | "REGULAR" | "RELAXED";
-  status: "ACTIVE" | "DRAFT";
-}): Promise<AdminActionResult> {
-  const name = params.name.trim();
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
+  status: string;
+}
 
-  if (!name || name.length < 2) {
-    return { success: false, error: "Product name is required (min 2 chars)." };
+function toMutationDTO(product: {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+}): AdminProductMutationDTO {
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    status: product.status,
+  };
+}
+
+function revalidateProductCatalog(): void {
+  revalidatePath("/admin");
+  revalidatePath("/shop");
+  revalidatePath("/");
+}
+
+function validationResult<T>(
+  error: Parameters<typeof adminProductInputSchema.parse>[0]
+): ActionResult<T> {
+  const parsed = adminProductInputSchema.safeParse(error);
+  if (parsed.success) {
+    return { ok: false, code: "VALIDATION_ERROR", message: "Invalid product input." };
   }
-  if (!params.price || params.price < 1000) {
-    return { success: false, error: "Price must be at least Rp 1.000." };
+  const fieldErrors = parsed.error.flatten().fieldErrors;
+  return {
+    ok: false,
+    code: "VALIDATION_ERROR",
+    message: "Invalid product input.",
+    fieldErrors: Object.fromEntries(
+      Object.entries(fieldErrors).filter((entry): entry is [string, string[]] =>
+        Array.isArray(entry[1])
+      )
+    ),
+  };
+}
+
+export async function adminCreateProductAction(
+  params: unknown
+): Promise<ActionResult<AdminProductMutationDTO>> {
+  const parsed = adminProductInputSchema.safeParse(params);
+  if (!parsed.success) return validationResult(params);
+
+  try {
+    const product = await createProduct(parsed.data);
+    revalidateProductCatalog();
+    return { ok: true, data: toMutationDTO(product) };
+  } catch (error) {
+    return toActionResult<AdminProductMutationDTO>(error);
+  }
+}
+
+export async function adminUpdateProductAction(
+  params: unknown
+): Promise<ActionResult<AdminProductMutationDTO>> {
+  const parsed = adminProductInputSchema.safeParse(params);
+  if (!parsed.success) return validationResult(params);
+  if (!parsed.data.id) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Product ID is required for update.",
+      fieldErrors: { id: ["Product ID is required for update."] },
+    };
   }
 
   try {
-    await requireRole(Role.OWNER);
-    const [collection, category] = await Promise.all([
-      prisma.collection.findUnique({ where: { slug: params.collectionSlug } }),
-      prisma.category.findUnique({ where: { slug: params.categorySlug } }),
-    ]);
-
-    if (!collection || !category) {
-      return { success: false, error: "Collection or category not found." };
-    }
-
-    const created = await prisma.product.create({
-      data: {
-        name,
-        slug,
-        price: params.price,
-        description: params.description.trim() || "ZCorté technical apparel.",
-        material: params.material.trim() || "Technical Blend",
-        fit: params.fit as ProductFit,
-        status: params.status as ProductStatus,
-        featured: false,
-        collectionId: collection.id,
-        categoryId: category.id,
-        styleTags: ["new-arrival"],
-        specifications: { origin: "Bandung, Indonesia", care: "Machine wash cold" },
-      },
-    });
-
-    const defaultColor = await prisma.productColor.create({
-      data: {
-        productId: created.id,
-        name: "Graphite",
-        swatchHex: "#2B2B2A",
-        family: "NEUTRAL",
-      },
-    });
-
-    await prisma.productImage.create({
-      data: {
-        colorId: defaultColor.id,
-        url: "/images/apex/campaign-main-0.jpeg",
-        view: "FRONT",
-        altText: `${name} in Graphite`,
-        sortOrder: 0,
-      },
-    });
-
-    await prisma.productVariant.createMany({
-      data: [
-        {
-          productId: created.id,
-          colorId: defaultColor.id,
-          size: "M",
-          sku: `${slug.toUpperCase()}-GRP-M`,
-          stock: 10,
-        },
-        {
-          productId: created.id,
-          colorId: defaultColor.id,
-          size: "L",
-          sku: `${slug.toUpperCase()}-GRP-L`,
-          stock: 10,
-        },
-      ],
-    });
-
-    revalidatePath("/admin");
-    revalidatePath("/shop");
-    return { success: true, message: "Product created successfully." };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to create product.";
-    return { success: false, error: msg };
+    const product = await updateProduct(parsed.data.id, parsed.data);
+    revalidateProductCatalog();
+    return { ok: true, data: toMutationDTO(product) };
+  } catch (error) {
+    return toActionResult<AdminProductMutationDTO>(error);
   }
 }
+
+export async function adminArchiveProductAction(
+  params: unknown
+): Promise<ActionResult<AdminProductMutationDTO>> {
+  const parsed = adminArchiveProductInputSchema.safeParse(params);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Invalid product input.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const product = await archiveProduct(parsed.data.id);
+    revalidateProductCatalog();
+    return { ok: true, data: toMutationDTO(product) };
+  } catch (error) {
+    return toActionResult<AdminProductMutationDTO>(error);
+  }
+}
+
+export type { AdminProductInput };
