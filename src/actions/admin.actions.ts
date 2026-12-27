@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Role, OrderStatus, ProductStatus } from "@prisma/client";
+import { OrderStatus, Role, ProductStatus } from "@prisma/client";
 import { prisma } from "@/server/db/prisma";
 import { requireRole } from "@/server/auth/guards";
 import type {
@@ -111,32 +111,6 @@ export async function getAdminDashboardDataAction(): Promise<
     return { success: true, data };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to load admin data";
-    return { success: false, error: msg };
-  }
-}
-
-export async function adminUpdateOrderStatusAction(params: {
-  orderId: string;
-  status: AdminOrderStatus;
-  shippingCourier?: string;
-  trackingNumber?: string;
-}): Promise<AdminActionResult> {
-  try {
-    await requireOwner();
-
-    await prisma.order.update({
-      where: { id: params.orderId },
-      data: {
-        status: params.status as OrderStatus,
-        shippingCourier: params.shippingCourier?.trim() || null,
-        trackingNumber: params.trackingNumber?.trim() || null,
-      },
-    });
-
-    revalidatePath("/admin");
-    return { success: true, message: "Order updated successfully." };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to update order";
     return { success: false, error: msg };
   }
 }
