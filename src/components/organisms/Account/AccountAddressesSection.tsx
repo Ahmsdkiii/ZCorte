@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FC, FormEvent } from "react";
 import type { AddressDTO } from "@/models/types/account";
-import { AddressCreateForm } from "@/components/organisms/Account/AddressCreateForm";
+import {
+  AddressCreateForm,
+  type AddressFormValues,
+} from "@/components/organisms/Account/AddressCreateForm";
+
+interface AddressMutationValues extends AddressFormValues {
+  addressId?: string;
+}
 
 interface AccountAddressesSectionProps {
   addresses: AddressDTO[];
@@ -12,19 +19,24 @@ interface AccountAddressesSectionProps {
   error: string | null;
   isAddingAddress: boolean;
   setIsAddingAddress: (open: boolean) => void;
-  onCreateAddress: (data: {
-    recipientName: string;
-    phone: string;
-    street: string;
-    apartment?: string;
-    city: string;
-    province: string;
-    postalCode: string;
-    isDefault?: boolean;
-  }) => void;
+  editingAddress: string | null;
+  setEditingAddress: (id: string | null) => void;
+  onCreateAddress: (data: Omit<AddressMutationValues, "addressId">) => void;
+  onUpdateAddress: (data: AddressMutationValues & { addressId: string }) => void;
   onSetDefault: (id: string) => void;
   onDelete: (id: string) => void;
 }
+
+const emptyForm: AddressFormValues = {
+  recipientName: "",
+  phone: "",
+  street: "",
+  apartment: "",
+  city: "",
+  province: "",
+  postalCode: "",
+  isDefault: false,
+};
 
 export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
   addresses,
@@ -33,32 +45,55 @@ export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
   error,
   isAddingAddress,
   setIsAddingAddress,
+  editingAddress,
+  setEditingAddress,
   onCreateAddress,
+  onUpdateAddress,
   onSetDefault,
   onDelete,
 }) => {
-  const [recipientName, setRecipientName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [street, setStreet] = useState("");
-  const [apartment, setApartment] = useState("");
-  const [city, setCity] = useState("");
-  const [province, setProvince] = useState("");
-  const [postalCode, setPostalCode] = useState("");
-  const [isDefault, setIsDefault] = useState(false);
+  const [form, setForm] = useState<AddressFormValues>(emptyForm);
+  const activeEdit = addresses.find((address) => address.id === editingAddress);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    onCreateAddress({
-      recipientName,
-      phone,
-      street,
-      apartment,
-      city,
-      province,
-      postalCode,
-      isDefault,
+  useEffect(() => {
+    if (!activeEdit) return;
+    setForm({
+      recipientName: activeEdit.recipientName,
+      phone: activeEdit.phone,
+      street: activeEdit.street,
+      apartment: activeEdit.apartment ?? "",
+      city: activeEdit.city,
+      province: activeEdit.province,
+      postalCode: activeEdit.postalCode,
+      isDefault: activeEdit.isDefault,
     });
+  }, [activeEdit]);
+
+  const updateField = (field: keyof AddressFormValues, value: string | boolean) => {
+    setForm((current) => ({ ...current, [field]: value }));
   };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (editingAddress) {
+      onUpdateAddress({ ...form, addressId: editingAddress });
+      return;
+    }
+    onCreateAddress(form);
+  };
+
+  const closeForm = () => {
+    setIsAddingAddress(false);
+    setEditingAddress(null);
+    setForm(emptyForm);
+  };
+
+  const openEdit = (address: AddressDTO) => {
+    setIsAddingAddress(false);
+    setEditingAddress(address.id);
+  };
+
+  const isFormOpen = isAddingAddress || editingAddress !== null;
 
   return (
     <section aria-labelledby="addresses-heading">
@@ -71,10 +106,13 @@ export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
             Manage your delivery destinations for rapid checkout.
           </p>
         </div>
-        {!isAddingAddress && (
+        {!isFormOpen && (
           <button
             type="button"
-            onClick={() => setIsAddingAddress(true)}
+            onClick={() => {
+              setForm(emptyForm);
+              setIsAddingAddress(true);
+            }}
             className="border border-black bg-black px-4 py-2.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-white hover:opacity-85"
           >
             + ADD ADDRESS
@@ -91,7 +129,6 @@ export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
           {message}
         </div>
       )}
-
       {error && (
         <div
           role="alert"
@@ -102,27 +139,22 @@ export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
         </div>
       )}
 
-      {isAddingAddress && (
+      {isFormOpen && (
         <AddressCreateForm
-          recipientName={recipientName}
-          setRecipientName={setRecipientName}
-          phone={phone}
-          setPhone={setPhone}
-          street={street}
-          setStreet={setStreet}
-          apartment={apartment}
-          setApartment={setApartment}
-          city={city}
-          setCity={setCity}
-          province={province}
-          setProvince={setProvince}
-          postalCode={postalCode}
-          setPostalCode={setPostalCode}
-          isDefault={isDefault}
-          setIsDefault={setIsDefault}
+          title={editingAddress ? "Edit Delivery Address" : undefined}
+          submitLabel={editingAddress ? "UPDATE ADDRESS" : undefined}
+          {...form}
+          setRecipientName={(value) => updateField("recipientName", value)}
+          setPhone={(value) => updateField("phone", value)}
+          setStreet={(value) => updateField("street", value)}
+          setApartment={(value) => updateField("apartment", value)}
+          setCity={(value) => updateField("city", value)}
+          setProvince={(value) => updateField("province", value)}
+          setPostalCode={(value) => updateField("postalCode", value)}
+          setIsDefault={(value) => updateField("isDefault", value)}
           isPending={isPending}
           onSubmit={handleSubmit}
-          onCancel={() => setIsAddingAddress(false)}
+          onCancel={closeForm}
         />
       )}
 
@@ -135,56 +167,62 @@ export const AccountAddressesSection: FC<AccountAddressesSectionProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {addresses.map((addr) => (
+          {addresses.map((address) => (
             <div
-              key={addr.id}
-              className={`flex flex-col justify-between border p-5 transition-colors ${
-                addr.isDefault ? "border-black bg-surface-raised" : "border-line bg-surface"
-              }`}
+              key={address.id}
+              className={`flex flex-col justify-between border p-5 transition-colors ${address.isDefault ? "border-black bg-surface-raised" : "border-line bg-surface"}`}
             >
               <div>
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-black">
-                    {addr.recipientName}
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <span className="text-xs font-semibold tracking-wider text-black uppercase">
+                    {address.recipientName}
                   </span>
-                  {addr.isDefault && (
-                    <span className="border border-black bg-black px-2 py-0.5 text-[8px] font-bold tracking-widest uppercase text-white">
+                  {address.isDefault && (
+                    <span className="border border-black bg-black px-2 py-0.5 text-[8px] font-bold tracking-widest text-white uppercase">
                       DEFAULT
                     </span>
                   )}
                 </div>
-
-                <div className="space-y-1 text-xs text-muted leading-relaxed">
-                  <p>{addr.phone}</p>
-                  <p className="text-black">{addr.street}</p>
-                  {addr.apartment && <p>{addr.apartment}</p>}
+                <div className="space-y-1 text-xs leading-relaxed text-muted">
+                  <p>{address.phone}</p>
+                  <p className="text-black">{address.street}</p>
+                  {address.apartment && <p>{address.apartment}</p>}
                   <p>
-                    {addr.city}, {addr.province} {addr.postalCode}
+                    {address.city}, {address.province} {address.postalCode}
                   </p>
                 </div>
               </div>
-
               <div className="mt-5 flex items-center justify-between border-t border-line/60 pt-3">
-                {!addr.isDefault ? (
+                {!address.isDefault ? (
                   <button
                     type="button"
                     disabled={isPending}
-                    onClick={() => onSetDefault(addr.id)}
-                    className="text-[10px] font-semibold uppercase tracking-wider text-muted hover:text-black underline underline-offset-4"
+                    onClick={() => onSetDefault(address.id)}
+                    className="text-[10px] font-semibold tracking-wider text-muted underline underline-offset-4 hover:text-black"
                   >
                     Set as default
                   </button>
                 ) : (
                   <span className="text-[10px] text-muted">Primary Address</span>
                 )}
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => onDelete(addr.id)}
-                  className="text-[10px] uppercase tracking-wider text-red-600 hover:text-red-800"
-                >
-                  Delete
-                </button>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => openEdit(address)}
+                    className="text-[10px] tracking-wider text-muted uppercase hover:text-black"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => onDelete(address.id)}
+                    className="text-[10px] tracking-wider text-red-600 uppercase hover:text-red-800"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             </div>
           ))}

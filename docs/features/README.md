@@ -42,13 +42,13 @@ Gunakan slug resmi pada tabel berikut untuk mencegah duplikasi dokumen antar dev
 | `product-search`                 | Pencarian Produk (`ILIKE` + Trigram)                   | FR-004                         | Lane A     | `IN_PROGRESS` |
 | `product-detail`                 | Halaman Detail Produk (PDP) & Galeri                   | FR-005                         | Lane A     | `NOT_STARTED` |
 | `bag`                            | Guest Bag, Server Cart & Merge saat Login              | FR-006                         | Lane A     | `NOT_STARTED` |
-| `auth-and-profile`               | Registrasi, Login, Profil & Buku Alamat                | FR-010, FR-011                 | Lane A     | `NOT_STARTED` |
+| `auth-and-profile`               | Registrasi, Login, Profil & Buku Alamat                | FR-010, FR-011                 | Lane A + B | `IN_PROGRESS` |
 | `wishlist-and-reviews`           | Wishlist & Review Pembeli Terverifikasi                | FR-012, FR-013                 | Lane A     | `NOT_STARTED` |
 | `checkout-place-order`           | Checkout, Reservasi Stok Atomik & Expiry               | FR-007, FR-009                 | Lane B     | `IN_PROGRESS` |
 | `payment-simulated`              | Pembayaran Simulasi R0 & Retry Payment                 | FR-008                         | Lane B     | `IN_PROGRESS` |
 | `order-tracking`                 | Detail Pesanan, Ubah Alamat & Batal Pesanan            | FR-009                         | Lane B     | `NOT_STARTED` |
 | `owner-dashboard`                | Dashboard Analitik Owner & `ReportService`             | FR-020                         | Lane B     | `NOT_STARTED` |
-| `owner-catalog-inventory`        | Manajemen Produk, Koleksi, Kategori & Inventori        | FR-021, FR-022, FR-023         | Lane B     | `NOT_STARTED` |
+| `owner-catalog-inventory`        | Manajemen Produk, Koleksi, Kategori & Inventori        | FR-021, FR-022, FR-023         | Lane B     | `DONE`        |
 | `owner-orders`                   | Manajemen Pesanan, Kurir/Resi & Refund Manual          | FR-024, FR-025                 | Lane B     | `IN_PROGRESS` |
 | `store-settings-and-promo`       | Pengaturan Toko (`FR-027a`/`b`) & Promosi              | FR-026, FR-027a, FR-027b       | Lane B     | `NOT_STARTED` |
 | `audit-log`                      | Audit Log Aktivitas Owner & Telegram                   | FR-044                         | Lane B     | `NOT_STARTED` |
