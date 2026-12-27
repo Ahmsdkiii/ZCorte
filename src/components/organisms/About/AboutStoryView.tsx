@@ -1,181 +1,146 @@
 import type { FC } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Factory, Layers, MapPin } from "lucide-react";
+import { Icon } from "@/components/atoms/Icon";
+import {
+  AboutMakersSection,
+  AboutPillarsSection,
+  AboutProcessSection,
+} from "@/components/organisms/About/AboutCraftSections";
 import type { BrandStoryDataDTO } from "@/models/types/brand-story";
 
 interface AboutStoryViewProps {
   data: BrandStoryDataDTO;
 }
 
+const ACTION_LINK =
+  "group inline-flex min-h-12 items-center justify-between gap-[18px] md:gap-[25px] border-b border-control py-3.5 text-[9px] md:text-[10px] font-semibold tracking-[0.07em] transition-colors";
+
+const STUDIO_METRICS = [
+  { label: "ORIGIN", value: "Bandung & Central Java" },
+  { label: "PRODUCTION", value: "Small-Batch Atelier" },
+  { label: "CHANNEL", value: "Direct-to-Consumer" },
+] as const;
+
 export const AboutStoryView: FC<AboutStoryViewProps> = ({ data }) => {
   return (
     <main id="main" className="w-full flex-1 bg-surface text-ink">
-      {/* 1. HERO SECTION */}
+      {/* 1. LIGHT EDITORIAL STUDIO SPLIT HERO */}
       <section
         aria-labelledby="about-hero-heading"
-        className="relative border-b border-line px-gutter pt-32 pb-20 md:pt-40 md:pb-28"
+        className="border-b border-line bg-surface px-gutter pt-[calc(var(--header-height)+36px)] pb-16 md:pt-[calc(var(--header-height)+56px)] md:pb-24"
       >
-        <div className="mx-auto max-w-6xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="eyebrow inline-block border-l-3 border-l-ink pl-2 text-ink">
-              EKRAF / LOCAL CRAFT MANIFESTO
-            </span>
-            <span className="inline-flex items-center gap-1 border border-status-success/30 bg-emerald-50 px-2.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-status-success">
-              <CheckCircle2 size={11} />
-              <span>Verified Indonesian Craft</span>
-            </span>
-          </div>
-
-          <h1
-            id="about-hero-heading"
-            className="mt-6 font-display text-[clamp(42px,8vw,96px)] font-bold tracking-[-0.04em] text-ink uppercase"
-          >
-            {data.headline}
-          </h1>
-
-          <p className="mt-8 max-w-3xl text-base leading-relaxed text-muted sm:text-lg">
-            {data.story}
-          </p>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+          <span className="eyebrow flex items-center text-muted before:mr-2.5 before:inline-block before:h-[7px] before:w-[7px] before:border before:border-control before:bg-ink">
+            EKRAF / LOCAL CRAFT MANIFESTO
+          </span>
+          <span className="border border-line bg-surface-raised px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] uppercase text-ink">
+            VERIFIED INDONESIAN CRAFT
+          </span>
         </div>
-      </section>
 
-      {/* 2. THREE CORE CRAFT PILLARS */}
-      <section
-        aria-labelledby="craft-pillars-heading"
-        className="border-b border-line bg-surface-raised px-gutter py-20"
-      >
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-12">
-            <p className="eyebrow text-muted">FOUNDATIONAL PHILOSOPHY</p>
-            <h2
-              id="craft-pillars-heading"
-              className="mt-2 text-2xl font-bold tracking-tight uppercase sm:text-3xl"
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-6">
+            <h1
+              id="about-hero-heading"
+              className="font-display text-[clamp(36px,5.6vw,78px)] font-bold leading-[0.98] tracking-[-0.045em] uppercase text-ink"
             >
-              Architectural Pillars
-            </h2>
-          </div>
+              {data.headline}
+            </h1>
+            <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted md:text-base">
+              {data.story}
+            </p>
 
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {data.craftPillars.map((pillar) => (
-              <div key={pillar.num} className="border border-line bg-surface p-6 sm:p-8">
-                <span className="eyebrow text-muted">{pillar.num} / PILLAR</span>
-                <h3 className="mt-4 font-display text-lg font-bold tracking-tight uppercase text-ink">
-                  {pillar.title}
-                </h3>
-                <p className="mt-3 text-xs leading-relaxed text-muted">{pillar.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. SECTION: THE PRODUCTION PROCESS */}
-      <section
-        aria-labelledby="process-heading"
-        className="border-b border-line px-gutter py-20 md:py-28"
-      >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="flex items-center gap-2">
-              <Layers size={16} className="text-ink" />
-              <p className="eyebrow text-muted">SECTION 02 / SMALL-BATCH PROCESS</p>
-            </div>
-            <h2
-              id="process-heading"
-              className="font-display text-3xl font-bold tracking-tight uppercase sm:text-4xl"
-            >
-              Iterative Patterning &amp; Stress Testing
-            </h2>
-            <p className="text-sm leading-relaxed text-muted">{data.process}</p>
-            <div className="space-y-3 border-l-2 border-ink pl-4 pt-2 text-xs text-muted">
-              <p>
-                <strong className="text-ink">Pattern Prototyping:</strong> Calibrated with ergonomic
-                mobility darts for articulated limbs.
-              </p>
-              <p>
-                <strong className="text-ink">Stress-Point Reinforcement:</strong> Heavy-duty
-                bar-tacks on load-bearing pocket anchors.
-              </p>
-              <p>
-                <strong className="text-ink">Zero-Excess Production:</strong> Strict batch quotas to
-                eradicate post-season deadstock.
-              </p>
-            </div>
-          </div>
-
-          <div className="relative aspect-4/5 w-full overflow-hidden border border-line bg-surface-raised lg:col-span-6">
-            <Image
-              src="/images/apex/tactix-material.webp"
-              alt="Close-up of technical textile structure and seam construction."
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 4. SECTION: MATERIALS & INDONESIAN MAKERS */}
-      <section
-        aria-labelledby="makers-heading"
-        className="border-b border-line bg-surface-raised px-gutter py-20 md:py-28"
-      >
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
-            <div>
-              <div className="flex items-center gap-2">
-                <Factory size={16} className="text-ink" />
-                <p className="eyebrow text-muted">SECTION 03 / TEXTILE ARTISANS</p>
-              </div>
-              <h2
-                id="makers-heading"
-                className="mt-2 text-3xl font-bold tracking-tight uppercase sm:text-4xl"
-              >
-                Indonesian Maker Collaborative
-              </h2>
-            </div>
-            <p className="max-w-md text-xs text-muted">{data.materialsAndMakers}</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {data.artisans.map((artisan) => (
-              <div key={artisan.region} className="border border-line bg-surface p-6 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                  <MapPin size={14} className="text-muted" />
-                  <span>{artisan.region}</span>
+            <dl className="mt-10 grid grid-cols-1 gap-4 border-y border-line py-5 sm:grid-cols-3">
+              {STUDIO_METRICS.map((item) => (
+                <div key={item.label}>
+                  <dt className="text-[9px] font-semibold tracking-[0.14em] text-muted uppercase">
+                    {item.label}
+                  </dt>
+                  <dd className="mt-1 text-xs font-medium text-ink">{item.value}</dd>
                 </div>
-                <div>
-                  <h3 className="font-display text-base font-bold uppercase text-ink">
-                    {artisan.specialty}
-                  </h3>
-                  <p className="mt-1 text-[11px] font-mono text-muted">{artisan.material}</p>
-                </div>
-                <p className="text-xs leading-relaxed text-muted">{artisan.description}</p>
-              </div>
-            ))}
+              ))}
+            </dl>
+
+            <div className="mt-8 flex flex-wrap items-center gap-8">
+              <a className={ACTION_LINK} href="#process">
+                <span>PRODUCTION PROCESS</span>
+                <Icon
+                  name="arrow-up-right"
+                  size={16}
+                  className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </a>
+              <Link className={ACTION_LINK} href="/shop">
+                <span>EXPLORE CATALOG</span>
+                <Icon
+                  name="arrow-up-right"
+                  size={16}
+                  className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </Link>
+            </div>
           </div>
+
+          <figure className="flex flex-col lg:col-span-6">
+            <div className="relative aspect-[4/5] w-full overflow-hidden border border-line bg-surface-raised">
+              <Image
+                src="/images/apex/apextive-transition.jpeg"
+                alt="ZCorté technical apparel tested in studio and outdoor transitions."
+                fill
+                priority
+                sizes="(max-width: 1023px) 100vw, 48vw"
+                className="object-cover object-center"
+              />
+            </div>
+            <figcaption className="mt-3 text-[8px] tracking-[0.12em] text-muted md:text-[9px]">
+              STUDIO DOSSIER 01 — DESIGNED IN BANDUNG, BUILT FOR DAILY TRANSITIONS
+            </figcaption>
+          </figure>
         </div>
       </section>
 
-      {/* 5. CLOSING CTA */}
-      <section className="bg-cinematic-bg px-gutter py-20 text-cinematic-text md:py-28">
-        <div className="mx-auto max-w-4xl text-center space-y-8">
-          <span className="eyebrow text-cinematic-muted">THE CONNECTED SYSTEM</span>
-          <h2 className="font-display text-3xl font-bold tracking-tight uppercase sm:text-5xl">
-            Experience Quiet Technical Garments.
-          </h2>
-          <p className="mx-auto max-w-xl text-xs text-cinematic-muted sm:text-sm">
-            Discover our three distinct collection expressions engineered for urban readiness and
-            open-terrain exploration.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-2 border border-white bg-white px-8 py-4 text-xs font-semibold uppercase tracking-widest text-black hover:bg-cinematic-muted"
-            >
-              <span>Explore The Catalog</span>
-              <ArrowUpRight size={15} />
+      {/* 2. ARCHITECTURAL PILLARS */}
+      <AboutPillarsSection pillars={data.craftPillars} />
+
+      {/* 3. SMALL-BATCH PROCESS */}
+      <AboutProcessSection process={data.process} />
+
+      {/* 4. INDONESIAN MAKER COLLABORATIVE */}
+      <AboutMakersSection materialsAndMakers={data.materialsAndMakers} artisans={data.artisans} />
+
+      {/* 5. ARCHITECTURAL TYPOGRAPHIC CLOSING BAND */}
+      <section className="theme-cinematic bg-cinematic-bg px-gutter py-[76px] text-cinematic-text md:py-[110px]">
+        <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <span className="eyebrow text-cinematic-muted">THE CONNECTED SYSTEM</span>
+            <h2 className="mt-4 text-[clamp(34px,5.2vw,76px)] leading-[0.98] uppercase">
+              CRAFTED FOR LONGEVITY.
+              <br />
+              <span className="text-cinematic-muted">WORN EVERYWHERE.</span>
+            </h2>
+            <p className="mt-5 max-w-lg text-sm text-[#d2d5d2]">
+              Every ZCorté piece is produced in measured batches with local textile partners,
+              removing marketplace middlemen to invest directly in material quality.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-start gap-2 lg:col-span-5 lg:items-end">
+            <Link className={ACTION_LINK} href="/shop">
+              <span>SHOP ALL SYSTEM</span>
+              <Icon name="arrow-up-right" size={16} />
+            </Link>
+            <Link className={ACTION_LINK} href="/collections/tactix">
+              <span>EXPLORE TACTIX</span>
+              <Icon name="arrow-up-right" size={16} />
+            </Link>
+            <Link className={ACTION_LINK} href="/collections/apextive">
+              <span>EXPLORE APEXTIVE</span>
+              <Icon name="arrow-up-right" size={16} />
+            </Link>
+            <Link className={ACTION_LINK} href="/collections/outdoor">
+              <span>EXPLORE OUTDOOR</span>
+              <Icon name="arrow-up-right" size={16} />
             </Link>
           </div>
         </div>

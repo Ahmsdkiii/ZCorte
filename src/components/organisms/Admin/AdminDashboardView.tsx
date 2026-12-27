@@ -66,7 +66,7 @@ export const AdminDashboardView: FC<AdminDashboardViewProps> = ({ initialData })
   const handleLogout = () => {
     startLogout(async () => {
       await logoutAction();
-      router.push("/login");
+      router.push("/admin/login");
       router.refresh();
     });
   };

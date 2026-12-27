@@ -30,7 +30,7 @@ export default function LoginPage() {
         headline="Welcome back."
       >
         <Suspense fallback={<div className="min-h-[300px]" aria-hidden="true" />}>
-          <LoginForm />
+          <LoginForm portal="customer" />
         </Suspense>
       </AuthSplitLayout>
     </>

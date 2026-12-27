@@ -10,7 +10,7 @@
 | Branch / PR      | `feat/auth-guard`                  |
 | Referensi PRD/FR | `prd/03-fr-customer.md` (`FR-010`) |
 | Dibuat           | `2026-11-24`                       |
-| Diperbarui       | `2026-11-26`                       |
+| Diperbarui       | `2026-12-17`                       |
 
 ## 1. Masalah dan Outcome
 
@@ -22,12 +22,13 @@ Outcome yang dicapai:
 2. **50/50 Editorial Split Layout (`AuthSplitLayout`):**
    - Kolom kiri (Desktop `md:block`): Visual fashion editorial beresolusi tinggi (`campaign-main-1.jpeg` untuk login, `campaign-outdoor-mist.jpeg` untuk register), dark gradient luxury overlay, ZCorté wordmark, editorial eyebrow, display headline, dan brand tagline.
    - Kolom kanan: Navigasi cepat "← Back to store", form autentikasi berpusat secara ergonomis dan minimalis tanpa border kartu kaku.
-3. Halaman `/login` (Sign In) bertema editorial ZCorté dengan input email, password, toggle visibility, dan helper tombol _"1-Click Demo Accounts"_ (Customer Demo & Owner Demo) untuk kenyamanan demonstrasi kompetisi.
-4. Halaman `/register` (Create Account) dengan validasi nama lengkap, email unik, nomor telepon Indonesia (`+62`/`08`), dan password minimal 10 karakter sesuai `FR-010`.
-5. Server Actions `loginAction`, `registerAction`, dan `logoutAction` pada `src/actions/auth.actions.ts` yang memverifikasi kredensial database PostgreSQL melalui Prisma dan `bcryptjs`.
-6. Sesi Auth.js berbasis JWT dengan cookie HTTP-only dan masa aktif maksimal 7 hari.
-7. Guard server untuk autentikasi dan role `OWNER`, proxy untuk early redirect, serta rate limit PostgreSQL untuk login dan registrasi.
-8. Pemenuhan aturan Clean Code `NFR-06` (seluruh file berukuran ≤ 250 baris).
+3. Halaman `/login` (Sign In) bertema editorial ZCorté khusus `CUSTOMER` dengan input email, password, toggle visibility, dan tombol _"Customer Demo"_ untuk kenyamanan demonstrasi kompetisi.
+4. Halaman terpisah `/admin/login` bertema gelap **Owner Studio** khusus `OWNER` (`src/app/(auth)/admin/login/page.tsx`) dengan tombol _"Owner Demo"_, tanpa tautan registrasi publik, dan penegakan role ketat di `loginAction`, `src/auth.ts`, serta `src/proxy.ts`.
+5. Halaman `/register` (Create Account) dengan validasi nama lengkap, email unik, nomor telepon Indonesia (`+62`/`08`), dan password minimal 10 karakter sesuai `FR-010`.
+6. Server Actions `loginAction`, `registerAction`, dan `logoutAction` pada `src/actions/auth.actions.ts` yang memverifikasi kredensial database PostgreSQL melalui Prisma dan `bcryptjs`.
+7. Sesi Auth.js berbasis JWT dengan cookie HTTP-only dan masa aktif maksimal 7 hari.
+8. Guard server untuk autentikasi dan role `OWNER`, proxy untuk early redirect, serta rate limit PostgreSQL untuk login dan registrasi.
+9. Pemenuhan aturan Clean Code `NFR-06` (seluruh file berukuran ≤ 250 baris).
 
 ## 2. Scope
 
@@ -35,7 +36,7 @@ Outcome yang dicapai:
 
 - Route groups `(storefront)` dan `(auth)` untuk isolasi navigasi/layout.
 - Komponen `AuthSplitLayout.tsx` di `src/components/organisms/Auth/`.
-- Halaman `/login` (`src/app/(auth)/login/page.tsx`) dan `/register` (`src/app/(auth)/register/page.tsx`).
+- Halaman `/login` (`src/app/(auth)/login/page.tsx`), `/admin/login` (`src/app/(auth)/admin/login/page.tsx`), dan `/register` (`src/app/(auth)/register/page.tsx`).
 - Organisms `LoginForm.tsx` dan `RegisterForm.tsx` di `src/components/organisms/Auth/`.
 - Hook interaksi `useAuthViewModel.ts` dengan penanganan `callbackUrl`, toggle visibility, dan quick fill demo credentials.
 - Server Action `auth.actions.ts` dan sesi Auth.js berbasis JWT dengan cookie HTTP-only maksimal 7 hari.
@@ -61,22 +62,25 @@ Outcome yang dicapai:
 
 **User story:** Sebagai pengunjung (Visitor) atau pemilik (Owner), saya ingin masuk ke akun ZCorté saya atau mendaftar akun baru melalui form yang aman dan mudah digunakan, sehingga saya dapat melakukan checkout, melihat pesanan, atau mengelola toko.
 
-- [x] Given halaman `/login`, when pengguna mengklik tombol "Customer Demo" atau "Owner Demo", then field email dan password otomatis terisi dengan kredensial seed yang valid.
+- [x] Given halaman `/login`, when pengguna mengklik tombol "Customer Demo", then field email dan password otomatis terisi kredensial seed `CUSTOMER` yang valid (tanpa tombol "Owner Demo").
+- [x] Given halaman `/admin/login`, when pengguna mengklik tombol "Owner Demo", then field email dan password otomatis terisi kredensial seed `OWNER` yang valid.
+- [x] Given akun `OWNER` mencoba login lewat `/login` atau akun `CUSTOMER` lewat `/admin/login`, when submit dijalankan, then ditolak dengan pesan portal yang sesuai dan sesi tidak diterbitkan.
 - [x] Given form registrasi, when pengguna memasukkan password kurang dari 10 karakter, then muncul pesan error inline "Password must be at least 10 characters long".
-- [x] Given kredensial yang valid saat login, when submit berhasil, then sesi Auth.js berbasis JWT dibuat dan pengguna diarahkan ke `callbackUrl` atau dashboard.
+- [x] Given kredensial yang valid saat login, when submit berhasil, then sesi Auth.js berbasis JWT dibuat dan pengguna diarahkan ke `callbackUrl` yang telah disanitasi atau dashboard portal masing-masing.
 - [x] Given login gagal, when percobaan mencapai batas, then request berikutnya ditolak dengan error rate limit yang aman.
 - [x] Given login berhasil, when bucket kegagalan tersedia, then bucket rate limit login dihapus.
 - [x] Given aturan Clean Code `NFR-06`, when ukuran file diperiksa, then seluruh berkas auth ≤ 250 baris.
 
 ## 4. Desain Teknis (Pemetaan Frontend MVVM)
 
-| Lapisan            | File/Modul                                                   | Tanggung jawab                                                                       |
-| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Model/Database     | `prisma/schema.prisma` (`User`, `RateLimitBucket`)           | Model persistence akun dan bucket rate limit                                         |
-| Server Boundary    | `src/actions/auth.actions.ts`, `src/auth.ts`                 | Validasi input, verifikasi bcrypt, Auth.js credentials sign-in, dan hasil action     |
-| ViewModel          | `src/hooks/useAuthViewModel.ts`                              | State form, toggle password, quick fill demo, error handling inline                  |
-| View (Organisms)   | `src/components/organisms/Auth/{LoginForm,RegisterForm}.tsx` | Komposisi antarmuka form login dan register, aksesibilitas alert, dan input semantik |
-| Server composition | `src/app/login/page.tsx`, `src/app/register/page.tsx`        | Layout page, Schema.org Breadcrumb JSON-LD, dan SEO metadata ZCorté                  |
+| Lapisan            | File/Modul                                                                   | Tanggung jawab                                                                           |
+| ------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Model/Database     | `prisma/schema.prisma` (`User`, `RateLimitBucket`)                           | Model persistence akun dan bucket rate limit                                             |
+| Server Boundary    | `src/actions/auth.actions.ts`, `src/auth.ts`                                 | Validasi input, verifikasi bcrypt, Auth.js credentials sign-in, dan hasil action         |
+| Domain Rules       | `src/models/domain/authPortalRules.ts`                                       | Aturan murni portal auth (`customer` / `admin`), validasi role, dan sanitasi callbackUrl |
+| ViewModel          | `src/hooks/useAuthViewModel.ts`                                              | State form, toggle password, quick fill demo, sanitasi redirect, error handling inline   |
+| View (Organisms)   | `src/components/organisms/Auth/{AuthSplitLayout,LoginForm,RegisterForm}.tsx` | Komposisi antarmuka split portal terang/gelap, form login/register, dan alert aksesibel  |
+| Server composition | `src/app/(auth)/{login,admin/login,register}/page.tsx`                       | Layout page, metadata (`noindex` pada `/admin/login`), dan Schema.org Breadcrumb JSON-LD |
 
 ## 5. Hasil Validasi
 

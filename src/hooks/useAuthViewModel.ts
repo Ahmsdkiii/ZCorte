@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginAction, registerAction } from "@/actions/auth.actions";
+import { type AuthPortal, sanitizeAuthCallbackUrl } from "@/models/domain/authPortalRules";
 import { notify } from "@/lib/notify";
 
 interface AuthFormState {
@@ -15,11 +16,12 @@ interface AuthFormState {
 
 async function submitAuthRequest(
   mode: "login" | "register",
+  portal: AuthPortal,
   form: AuthFormState,
   callbackUrl: string
 ) {
   if (mode === "login") {
-    const res = await loginAction({ email: form.email, password: form.password });
+    const res = await loginAction({ email: form.email, password: form.password, portal });
     if (!res.success) {
       return {
         ok: false as const,
@@ -28,11 +30,14 @@ async function submitAuthRequest(
         fieldErrors: res.fieldErrors,
       };
     }
-    const destination = res.user?.role === "OWNER" && callbackUrl === "/" ? "/admin" : callbackUrl;
+    const destination = sanitizeAuthCallbackUrl(callbackUrl, portal);
     return {
       ok: true as const,
-      title: "Welcome Back",
-      message: "You are now signed in to ZCorté.",
+      title: portal === "admin" ? "Owner Studio Active" : "Welcome Back",
+      message:
+        portal === "admin"
+          ? "Signed in to ZCorté Command Center."
+          : "You are now signed in to ZCorté.",
       destination,
     };
   }
@@ -60,10 +65,10 @@ async function submitAuthRequest(
   };
 }
 
-export function useAuthViewModel(mode: "login" | "register") {
+export function useAuthViewModel(mode: "login" | "register", portal: AuthPortal = "customer") {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/";
+  const callbackUrl = sanitizeAuthCallbackUrl(searchParams.get("callbackUrl"), portal);
 
   const [form, setForm] = useState<AuthFormState>({
     name: "",
@@ -114,7 +119,7 @@ export function useAuthViewModel(mode: "login" | "register") {
       setFieldErrors({});
 
       try {
-        const outcome = await submitAuthRequest(mode, form, callbackUrl);
+        const outcome = await submitAuthRequest(mode, portal, form, callbackUrl);
         if (!outcome.ok) {
           setErrorMessage(outcome.message);
           notify.error(outcome.title, outcome.message);
@@ -132,7 +137,7 @@ export function useAuthViewModel(mode: "login" | "register") {
         setIsSubmitting(false);
       }
     },
-    [mode, form, callbackUrl, router]
+    [mode, portal, form, callbackUrl, router]
   );
 
   return {

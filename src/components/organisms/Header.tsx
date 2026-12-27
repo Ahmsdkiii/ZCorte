@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { ShoppingBag } from "lucide-react";
 import { Icon } from "@/components/atoms";
 import { HeaderSearch } from "@/components/organisms/HeaderSearch";
 import { useHeaderViewModel } from "@/hooks/useHeaderViewModel";
@@ -96,14 +97,15 @@ export function Header() {
           type="button"
           onClick={toggleCart}
           aria-label={`Open bag, ${totalCount} ${totalCount === 1 ? "item" : "items"}`}
-          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-1.5 text-[10px] tracking-[0.08em] transition-opacity hover:opacity-80 md:text-[11px]"
+          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-2 text-[10px] tracking-[0.08em] text-ink transition-opacity hover:opacity-80 md:text-[11px]"
         >
-          <span>BAG</span>
+          <ShoppingBag size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden sm:inline">BAG</span>
           <span
             aria-live="polite"
             aria-atomic="true"
             className={cn(
-              "inline-flex min-w-[22px] items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-normal transition-colors",
+              "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums leading-none tracking-normal transition-colors",
               totalCount > 0
                 ? "bg-ink text-surface"
                 : "border border-line bg-surface-raised text-muted"
@@ -171,16 +173,6 @@ export function Header() {
               <Icon name="arrow-up-right" size={18} className="ml-auto shrink-0" />
             </Link>
           ))}
-          {/* Mobile Account Link */}
-          <Link
-            href="/account"
-            onClick={closeMenu}
-            className="flex items-center gap-[18px] border-b border-line py-[23px] font-display text-[clamp(24px,6vw,40px)] font-bold tracking-[-0.04em] text-ink"
-          >
-            <span className="font-body text-[10px] font-normal tracking-widest text-muted">05</span>
-            Account / Sign In
-            <Icon name="arrow-up-right" size={18} className="ml-auto shrink-0" />
-          </Link>
           {/* Mobile Account Link */}
           <Link
             href="/account"
