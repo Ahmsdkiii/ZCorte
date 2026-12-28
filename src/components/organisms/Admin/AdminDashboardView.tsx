@@ -8,7 +8,7 @@ import { useAdminViewModel } from "@/hooks/useAdminViewModel";
 import { logoutAction } from "@/actions/auth.actions";
 import { AdminSidebar } from "@/components/organisms/Admin/AdminSidebar";
 import { AdminHeader } from "@/components/organisms/Admin/AdminHeader";
-import { AdminKpiSection } from "@/components/organisms/Admin/AdminKpiSection";
+import { AdminReportDashboard } from "@/components/organisms/Admin/AdminReportDashboard";
 import { AdminOverviewPanel } from "@/components/organisms/Admin/AdminOverviewPanel";
 import { AdminOrdersTable } from "@/components/organisms/Admin/AdminOrdersTable";
 import { AdminProductsTable } from "@/components/organisms/Admin/AdminProductsTable";
@@ -77,7 +77,7 @@ export const AdminDashboardView: FC<AdminDashboardViewProps> = ({ initialData })
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         owner={initialData.owner}
-        pendingOrdersCount={initialData.kpi.pendingOrdersCount}
+        pendingOrdersCount={initialData.report.summary.pendingPaymentCount}
         lowStockCount={lowStockProducts.length}
         totalProductsCount={initialData.products.length}
         isOpen={isSidebarOpen}
@@ -123,7 +123,7 @@ export const AdminDashboardView: FC<AdminDashboardViewProps> = ({ initialData })
                 </h1>
               </div>
 
-              <AdminKpiSection kpi={initialData.kpi} />
+              <AdminReportDashboard initialReport={initialData.report} />
 
               <AdminOverviewPanel
                 recentOrders={initialData.orders}

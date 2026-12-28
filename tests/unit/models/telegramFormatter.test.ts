@@ -24,11 +24,12 @@ describe("telegramFormatter (FR-041)", () => {
       verifiedSales: 1_500_000,
       orderCount: 2,
       averageOrderValue: 750_000,
+      refundPendingAmount: 0,
       pendingPaymentCount: 1,
       paidCount: 1,
       processingCount: 0,
       completedCount: 1,
-      previousPeriodSales: 1_000_000,
+      previousPeriodChangePercent: 50,
       timestampWib: "06 Des 2026, 15:30 WIB",
     });
 

@@ -3,12 +3,18 @@ export interface SalesReportInput {
   verifiedSales: number;
   orderCount: number;
   averageOrderValue: number;
+  refundPendingAmount: number;
   pendingPaymentCount: number;
   paidCount: number;
   processingCount: number;
   completedCount: number;
-  previousPeriodSales?: number;
+  previousPeriodChangePercent: number;
   timestampWib: string;
+}
+
+export interface TopProductReportInput {
+  name: string;
+  quantity: number;
 }
 
 export interface LowStockItemInput {
@@ -80,26 +86,34 @@ export function formatHelpMessage(): string {
 }
 
 export function formatSalesReportMessage(input: SalesReportInput): string {
-  const lines = [
+  const delta =
+    input.previousPeriodChangePercent >= 0
+      ? `+${input.previousPeriodChangePercent}%`
+      : `${input.previousPeriodChangePercent}%`;
+  return [
     `ZCORTÉ SALES REPORT — ${input.periodLabel.toUpperCase()}`,
     `Verified Sales: ${formatRupiah(input.verifiedSales)}`,
-    `Paid/Settled Orders: ${input.orderCount}`,
+    `Paid Payments: ${input.orderCount}`,
     `Average Order Value: ${formatRupiah(input.averageOrderValue)}`,
+    `Refund Pending: ${formatRupiah(input.refundPendingAmount)}`,
     `Pipeline: Pending ${input.pendingPaymentCount} · Paid ${input.paidCount} · Processing ${input.processingCount} · Completed ${input.completedCount}`,
-  ];
+    `vs Previous Period: ${delta}`,
+    `Updated: ${input.timestampWib}`,
+  ].join("\n");
+}
 
-  if (typeof input.previousPeriodSales === "number") {
-    if (input.previousPeriodSales === 0) {
-      lines.push(`vs Previous Period: ${input.verifiedSales > 0 ? "+100%" : "0%"}`);
-    } else {
-      const delta = Math.round(
-        ((input.verifiedSales - input.previousPeriodSales) / input.previousPeriodSales) * 100
-      );
-      lines.push(`vs Previous Period: ${delta >= 0 ? `+${delta}%` : `${delta}%`}`);
-    }
+export function formatTopProductsMessage(
+  products: TopProductReportInput[],
+  timestampWib: string
+): string {
+  if (products.length === 0) {
+    return `TOP PRODUCTS (30 DAYS)\nNo verified sales recorded in the last 30 days.\nUpdated: ${timestampWib}`;
   }
-
-  lines.push(`Updated: ${input.timestampWib}`);
+  const lines = ["TOP PRODUCTS (LAST 30 DAYS)"];
+  products.forEach((product, index) => {
+    lines.push(`${index + 1}. ${product.name} — ${product.quantity} units sold`);
+  });
+  lines.push(`Updated: ${timestampWib}`);
   return lines.join("\n");
 }
 
