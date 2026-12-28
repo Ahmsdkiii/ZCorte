@@ -1,18 +1,13 @@
 import "server-only";
 
-import {
-  NotificationStatus,
-  NotificationType,
-  OrderStatus,
-  ProductStatus,
-  Role,
-} from "@prisma/client";
+import { NotificationStatus, NotificationType, OrderStatus, Role } from "@prisma/client";
 import type {
   TelegramNotificationDTO,
   TelegramNotificationStatus,
   TelegramNotificationType,
 } from "@/models/types/telegram";
 import { prisma } from "@/server/db/prisma";
+import { inventoryService } from "@/server/services/inventory.service";
 
 function extractNotificationText(raw: unknown): { title: string; body: string } {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -89,11 +84,7 @@ export const telegramNotificationService = {
     let syncedCount = 0;
 
     const [lowVariants, paidOrders] = await Promise.all([
-      prisma.productVariant.findMany({
-        where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: 5 } },
-        include: { product: { select: { name: true } }, color: { select: { name: true } } },
-        take: 10,
-      }),
+      inventoryService.listLow({ activeOnly: true, limit: 10 }),
       prisma.order.findMany({
         where: { status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED] } },
         orderBy: { createdAt: "desc" },
@@ -118,9 +109,9 @@ export const telegramNotificationService = {
           payload: {
             title:
               variant.stock === 0
-                ? `Out of Stock: ${variant.product.name}`
-                : `Low Stock Alert: ${variant.product.name}`,
-            body: `${variant.product.name} (${variant.color.name}, ${sizeLabel}) has ${variant.stock} unit(s) remaining.`,
+                ? `Out of Stock: ${variant.productName}`
+                : `Low Stock Alert: ${variant.productName}`,
+            body: `${variant.productName} (${variant.colorName}, ${sizeLabel}) has ${variant.stock} unit(s) remaining.`,
           },
         },
       });
