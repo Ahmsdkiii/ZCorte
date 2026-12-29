@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Archivo, Geist } from "next/font/google";
 import { SkipLink } from "@/components/atoms";
+import { Header } from "@/components/organisms/Header";
+import { Footer } from "@/components/organisms/Footer";
+import { CartDrawer } from "@/components/compound/CartDrawer";
 import { CartProvider } from "@/components/providers/CartProvider";
-import { WishlistProvider } from "@/components/providers/WishlistProvider";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/constants";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/constants";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -25,7 +27,7 @@ export const metadata: Metadata = {
     template: `%s — ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL("https://ecommerce.pixelnusa.com"),
   alternates: { canonical: "/" },
   openGraph: {
     title: `${SITE_NAME} — Here, the journey begins.`,
@@ -34,8 +36,8 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/images/apex/campaign-main-0.jpeg",
-        alt: `${SITE_NAME} editorial campaign through a volcanic landscape`,
+        url: "/images/apex/campaign-main.jpeg",
+        alt: "APEX journey through a volcanic landscape",
       },
     ],
   },
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${SITE_NAME} — Here, the journey begins.`,
     description: SITE_DESCRIPTION,
-    images: ["/images/apex/campaign-main-0.jpeg"],
+    images: ["/images/apex/campaign-main.jpeg"],
   },
 };
 
@@ -53,7 +55,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col" suppressHydrationWarning>
         <SkipLink />
         <CartProvider>
-          <WishlistProvider>{children}</WishlistProvider>
+          <Header />
+          <div className="flex flex-1 flex-col">{children}</div>
+          <Footer />
+          <CartDrawer />
         </CartProvider>
       </body>
     </html>

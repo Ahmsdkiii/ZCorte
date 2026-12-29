@@ -1,10 +1,8 @@
 import { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/constants";
-import { productService } from "@/server/services/product.service";
+import { mockProducts } from "@/models/data/products.mock";
 
-export const dynamic = "force-dynamic";
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes = [
     {
       url: `${SITE_URL}`,
@@ -38,10 +36,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const activeProducts = await productService.getActiveProductSlugs();
-  const productRoutes = activeProducts.map((p) => ({
+  const productRoutes = mockProducts.map((p) => ({
     url: `${SITE_URL}/shop/${p.slug}`,
-    lastModified: p.updatedAt,
+    lastModified: new Date(),
     changeFrequency: "weekly" as const,
     priority: 0.85,
   }));

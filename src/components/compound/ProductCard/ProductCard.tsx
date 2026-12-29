@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Product, ProductColorId } from "@/models/types/product";
 import { ProductCardViewModel, useProductCardViewModel } from "@/hooks/useProductCardViewModel";
-import { WishlistButton } from "@/components/atoms/WishlistButton";
 import { COLLECTION_LABELS } from "@/lib/product";
 import { formatIDR, cn } from "@/lib/utils";
 
@@ -73,7 +72,7 @@ export function ProductCardImage({
       >
         <Image
           src={activeColor.images.front}
-          alt={`${product.name} in ${activeColor.name}, front view`}
+          alt={`${product.name} concept in ${activeColor.name}, front view`}
           fill
           sizes={sizes}
           priority={priority}
@@ -81,7 +80,7 @@ export function ProductCardImage({
         />
         <Image
           src={activeColor.images.back}
-          alt={`${product.name} in ${activeColor.name}, back view`}
+          alt={`${product.name} concept in ${activeColor.name}, back view`}
           fill
           sizes={sizes}
           className="object-contain p-3 opacity-0 transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.03] group-hover:opacity-100 md:p-5"
@@ -92,7 +91,9 @@ export function ProductCardImage({
         <span className="border-l-2 border-l-[var(--accent)] bg-surface-raised/90 px-2 py-1 text-[8px] font-medium tracking-[0.14em] text-ink uppercase backdrop-blur-xs">
           {COLLECTION_LABELS[product.collection]}
         </span>
-        <WishlistButton productId={product.id} productName={product.name} variant="card" />
+        <span className="bg-surface-raised/80 px-2 py-1 text-[7px] tracking-[0.12em] text-muted uppercase backdrop-blur-xs">
+          CONCEPT
+        </span>
       </div>
     </>
   );

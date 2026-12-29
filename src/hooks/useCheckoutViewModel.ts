@@ -1,42 +1,83 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { placeOrderAction } from "@/actions/order.actions";
+import { useState } from "react";
 import { useCartViewModel } from "./useCartViewModel";
-import { notify } from "@/lib/notify";
 import {
-  buildPlaceOrderPayload,
-  INITIAL_CHECKOUT_FORM,
-  PAYMENT_METHODS,
-  validateCheckoutForm,
-} from "@/models/domain/checkoutRules";
-import type {
   CheckoutFormData,
   CheckoutFormErrors,
   PaymentMethodId,
+  PaymentMethodOption,
   ShippingMethodId,
-  ShippingMethodOptions,
+  ShippingMethodOption,
+  SubmittedOrder,
 } from "@/models/types/checkout";
 
-export { PAYMENT_METHODS };
+export const SHIPPING_METHODS: [ShippingMethodOption, ...ShippingMethodOption[]] = [
+  {
+    id: "standard",
+    label: "Standard Ground Dispatch",
+    eta: "3–5 Business Days",
+    price: 0,
+    description: "Complimentary tracked regional dispatch for all APEX equipment.",
+  },
+  {
+    id: "express",
+    label: "Express Priority Courier",
+    eta: "1–2 Business Days",
+    price: 45000,
+    description: "Expedited air & priority urban courier with direct signature handoff.",
+  },
+];
 
-export function useCheckoutViewModel(shippingMethods: ShippingMethodOptions) {
-  const router = useRouter();
+export const PAYMENT_METHODS: [PaymentMethodOption, ...PaymentMethodOption[]] = [
+  {
+    id: "virtual_account",
+    label: "Bank Transfer / Virtual Account",
+    subtitle: "BCA · Mandiri · BNI · Permata",
+    details: "Instant automated verification via simulated virtual account number.",
+  },
+  {
+    id: "qris",
+    label: "QRIS Instant Scan",
+    subtitle: "GoPay · OVO · Dana · Mobile Banking",
+    details: "Generate a dynamic QRIS code upon order confirmation (simulated).",
+  },
+  {
+    id: "card",
+    label: "Credit / Debit Card",
+    subtitle: "Visa · Mastercard · JCB",
+    details: "Encrypted 3D-Secure card authorization (demonstration mode).",
+  },
+];
+
+const INITIAL_FORM: CheckoutFormData = {
+  email: "",
+  firstName: "",
+  lastName: "",
+  phone: "",
+  address: "",
+  apartment: "",
+  city: "",
+  province: "",
+  postalCode: "",
+  notes: "",
+};
+
+export function useCheckoutViewModel() {
   const { items, subtotal, totalCount, updateQuantity, removeItem, clearCart } = useCartViewModel();
-  const idempotencyKey = useRef<string | null>(null);
 
-  const [form, setForm] = useState<CheckoutFormData>(INITIAL_CHECKOUT_FORM);
+  const [form, setForm] = useState<CheckoutFormData>(INITIAL_FORM);
   const [errors, setErrors] = useState<CheckoutFormErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>("standard");
   const [paymentMethodId, setPaymentMethodId] = useState<PaymentMethodId>("virtual_account");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder | null>(null);
 
   const selectedShipping =
-    shippingMethods.find((m) => m.id === shippingMethodId) ?? shippingMethods[0];
+    SHIPPING_METHODS.find((m) => m.id === shippingMethodId) ?? SHIPPING_METHODS[0];
   const selectedPayment =
     PAYMENT_METHODS.find((m) => m.id === paymentMethodId) ?? PAYMENT_METHODS[0];
+
   const shippingCost = items.length > 0 ? selectedShipping.price : 0;
   const total = subtotal + shippingCost;
 
@@ -47,61 +88,65 @@ export function useCheckoutViewModel(shippingMethods: ShippingMethodOptions) {
     }
   };
 
-  const submitOrder = async (requestId: string) => {
-    try {
-      const payload = buildPlaceOrderPayload(
-        form,
-        items,
-        shippingMethodId,
-        paymentMethodId,
-        requestId
-      );
-      const result = await placeOrderAction(payload);
+  const validate = (): boolean => {
+    const nextErrors: CheckoutFormErrors = {};
 
-      if (!result.ok) {
-        if (result.code === "UNAUTHENTICATED") {
-          notify.info("Sign In Required", "Please sign in to complete your ZCorté order.");
-          router.push("/login?callbackUrl=/checkout");
-          return;
-        }
-        setSubmitError(result.message);
-        notify.error("Checkout Failed", result.message);
-        return;
-      }
-
-      clearCart();
-      idempotencyKey.current = null;
-      notify.success("Order Placed", `Order ${result.data.orderNumber} is awaiting payment.`);
-      router.push(`/account/orders/${encodeURIComponent(result.data.orderNumber)}`);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unable to submit your order. Please try again.";
-      setSubmitError(message);
-      notify.error("Checkout Failed", message);
-    } finally {
-      setIsSubmitting(false);
+    if (!form.email.trim() || !form.email.includes("@")) {
+      nextErrors.email = "Enter a valid email address for dispatch updates.";
     }
+    if (!form.firstName.trim()) {
+      nextErrors.firstName = "First name is required.";
+    }
+    if (!form.lastName.trim()) {
+      nextErrors.lastName = "Last name is required.";
+    }
+    if (!form.phone.trim()) {
+      nextErrors.phone = "Phone number is required for courier coordination.";
+    }
+    if (!form.address.trim()) {
+      nextErrors.address = "Street address is required.";
+    }
+    if (!form.city.trim()) {
+      nextErrors.city = "City is required.";
+    }
+    if (!form.postalCode.trim()) {
+      nextErrors.postalCode = "Postal code is required.";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
 
   const handleSubmitOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0 || isSubmitting) return;
-
-    const nextErrors = validateCheckoutForm(form);
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      notify.warning(
-        "Incomplete Checkout Form",
-        "Please review the highlighted fields before continuing."
-      );
-      return;
-    }
+    if (!validate()) return;
 
     setIsSubmitting(true);
-    setSubmitError(null);
-    const requestId = idempotencyKey.current ?? window.crypto.randomUUID();
-    idempotencyKey.current = requestId;
-    void submitOrder(requestId);
+
+    const randomCode = String(Math.floor(1000 + Math.random() * 9000));
+    const orderSnapshot: SubmittedOrder = {
+      orderNumber: `APX-2611-${randomCode}`,
+      createdAt: new Date().toLocaleDateString("en-ID", {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+      }),
+      items: [...items],
+      subtotal,
+      shippingCost,
+      total,
+      shippingMethod: selectedShipping,
+      paymentMethod: selectedPayment,
+      customer: { ...form },
+    };
+
+    window.setTimeout(() => {
+      setSubmittedOrder(orderSnapshot);
+      clearCart();
+      setIsSubmitting(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 450);
   };
 
   return {
@@ -112,14 +157,14 @@ export function useCheckoutViewModel(shippingMethods: ShippingMethodOptions) {
     total,
     form,
     errors,
-    submitError,
-    shippingMethods,
+    shippingMethods: SHIPPING_METHODS,
     paymentMethods: PAYMENT_METHODS,
     shippingMethodId,
     paymentMethodId,
     selectedShipping,
     selectedPayment,
     isSubmitting,
+    submittedOrder,
     updateField,
     setShippingMethodId,
     setPaymentMethodId,
