@@ -17,13 +17,13 @@
 Area Owner (`/admin`) membutuhkan 3 halaman operasional lanjutan:
 
 1. **`/admin/inventory` (`FR-023`)**: Tabel stok per varian (`ProductVariant`), penyesuaian stok manual atomik (dengan alasan wajib $\ge 3$ karakter) yang menulis `InventoryMovement(ADJUSTMENT)` + `AuditLog`, serta riwayat pergerakan stok terbaru.
-2. **`/admin/settings` (`FR-027a`)**: Pengaturan biaya ongkir (`shipping_rates`), ambang stok menipis default (`default_low_stock_threshold`), dan editor **Brand Story EKRAF** (`brand_story`) yang langsung terefleksi di `/` dan `/about`.
+2. **`/admin/settings` (`FR-027a`)**: Pengaturan biaya ongkir + ETA (`shipping_rates`), ambang stok menipis default (`default_low_stock_threshold`), editor **Brand Story EKRAF** (`brand_story`), dan editor story steps per scope (`home`/`tactix`/`apextive`/`outdoor`) yang langsung terefleksi di `/`, `/about`, dan `/collections/<slug>`. Detail kontrak, transaksi, dan test ada di [store-settings-and-story.md](./store-settings-and-story.md).
 3. **`/admin/audit` (`FR-044`)**: Halaman audit log aktivitas Owner yang **hanya baca (immutable)** dengan filter channel (`WEB`, `SIMULATOR`, `TELEGRAM`) dan pencarian.
 
 ## 2. Acceptance Criteria
 
 - [x] Ketiga rute dilindungi oleh `Role.OWNER` di layout dan seluruh Server Actions.
 - [x] Penyesuaian stok menolak stok negatif dan alasan $< 3$ karakter, serta mencatat `InventoryMovement` dan `AuditLog` secara atomik.
-- [x] Perubahan Brand Story di `/admin/settings` memanggil `revalidatePath("/")` dan `revalidatePath("/about")`.
+- [x] Perubahan Brand Story di `/admin/settings` memanggil `updateTag("brand-story")` serta `revalidatePath("/")` dan `revalidatePath("/about")`; perubahan tarif memanggil `updateTag("store-settings")` dan `revalidatePath("/checkout")`.
 - [x] Halaman `/admin/audit` murni _read-only_ tanpa aksi ubah/hapus.
 - [x] Seluruh berkas $\le 250$ baris (`NFR-06`).

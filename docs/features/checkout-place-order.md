@@ -69,12 +69,12 @@ Form modular alamat, pengiriman, dan pembayaran tetap dipakai. Konfirmasi berbas
 
 ### 5.1 Pemetaan Frontend MVVM
 
-| Lapisan            | File/Modul                                                                | Tanggung jawab                                                                                           |
-| ------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Model/DTO          | `src/models/domain/orderRules.ts`, `src/models/types/checkout.ts`         | Kalkulasi total/nomor order/ongkir dan tipe checkout.                                                    |
-| ViewModel          | `src/hooks/useCheckoutViewModel.ts`                                       | Validasi UX, pemetaan form/bag ke input action, idempotency key, feedback, dan navigasi ke detail order. |
-| View               | `src/components/organisms/CheckoutView.tsx` dan komponen checkout terkait | Merender form, ringkasan, feedback error, dan status submit.                                             |
-| Server composition | `src/app/(storefront)/checkout/page.tsx`                                  | Komposisi route checkout; redirect Visitor belum dikerjakan.                                             |
+| Lapisan            | File/Modul                                                                                                   | Tanggung jawab                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Model/DTO          | `src/models/domain/orderRules.ts`, `src/models/domain/storeSettingsRules.ts`, `src/models/types/checkout.ts` | Kalkulasi total/nomor order, tarif ongkir dari settings, dan tipe checkout.                              |
+| ViewModel          | `src/hooks/useCheckoutViewModel.ts`                                                                          | Validasi UX, pemetaan form/bag ke input action, idempotency key, feedback, dan navigasi ke detail order. |
+| View               | `src/components/organisms/CheckoutView.tsx` dan komponen checkout terkait                                    | Merender form, ringkasan, feedback error, dan status submit.                                             |
+| Server composition | `src/app/(storefront)/checkout/page.tsx`                                                                     | Komposisi route checkout; redirect Visitor belum dikerjakan.                                             |
 
 `CartProvider` masih menyimpan bag UI di `localStorage`. Saat submit checkout, UI mengirim hanya variant ID dan quantity; service memvalidasi variant/status/stok dan menyelaraskan cart database di transaksi. Harga, detail snapshot, ongkir, total, dan stok tetap dihitung/dibaca server-side.
 
@@ -105,7 +105,7 @@ placeOrderAction / cancelMyOrderAction
 
 - Tidak ada perubahan model/schema, constraint, index, migration, atau backfill pada task ini.
 - Model yang digunakan sudah tersedia pada `prisma/schema.prisma`: `Order`, `OrderItem`, `Payment`, `InventoryMovement`, `OrderStatusHistory`, `OrderSequence`, serta enum terkait.
-- Snapshot order menyimpan nama/warna/ukuran/harga dari data PostgreSQL. Ongkir berasal dari `SHIPPING_COSTS` di `src/models/domain/orderRules.ts` (`standard = 0`, `express = 45000`); client tidak mengirim nominal otoritatif.
+- Snapshot order menyimpan nama/warna/ukuran/harga dari data PostgreSQL. Ongkir dan ETA berasal dari `StoreSetting` (`shipping_rates`) yang dibaca lewat `storeSettingsService.getShippingSettings(tx)` di dalam transaksi; client tidak mengirim nominal otoritatif.
 - Tidak ada rollback/forward migration yang diperlukan.
 - Sumber data runtime adalah PostgreSQL melalui Prisma; tidak ada mock/seed fallback pada runtime.
 
@@ -130,7 +130,7 @@ Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil
 ## 7. Performance, Cache, dan Reliability
 
 - Query repository memilih field yang diperlukan; cart dan order memakai transaction client yang sama untuk mutasi atomik.
-- Belum ada tag cache yang sesuai pada route terkait; Server Actions memakai `revalidatePath` untuk `/checkout`, `/account`, detail order, dan `/admin`.
+- Route terkait masih dinamis; `updateOperationalSettingsAction` memanggil `updateTag("store-settings")` dan `revalidatePath("/checkout")` sehingga perubahan tarif langsung dipakai, sedangkan action order memakai `revalidatePath` untuk `/checkout`, `/account`, detail order, dan `/admin`.
 - Expiry memproses maksimal 100 order per batch, satu transaksi per order. Update status kondisional membuat worker/lazy expiry yang berlomba melepas stok hanya sekali.
 - P2002 ditangani dengan membaca ulang order setelah transaksi gagal; kegagalan lain tidak ditelan.
 - Urutan reserve/release `variantId` membantu mengurangi deadlock. Invariant ledger yang diuji: `ProductVariant.stock == SUM(InventoryMovement.delta)`.
@@ -151,11 +151,12 @@ Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil
 
 ### Unit
 
-- [x] `tests/unit/models/orderRules.test.ts`: total dan ongkir, padding nomor order, serta batas periode Asia/Jakarta pada pergantian tahun.
+- [x] `tests/unit/models/orderRules.test.ts`: total dan padding nomor order serta batas periode Asia/Jakarta pada pergantian tahun.
+- [x] `tests/unit/models/storeSettingsRules.test.ts`: parsing `shipping_rates`, `shippingCostFor`, dan `buildShippingMethods` (rate + ETA dari settings).
 
 ### Integration
 
-- [x] `tests/integration/order.service.test.ts`: harga dari DB, reserve/movement, cart kosong, idempotensi, rollback saat stok kurang, order paralel untuk stok terakhir, batas tiga pending, dan invariant ledger.
+- [x] `tests/integration/order.service.test.ts`: harga dari DB, reserve/movement, cart kosong, idempotensi, rollback saat stok kurang, order paralel untuk stok terakhir, batas tiga pending, invariant ledger, serta tarif ongkir dari `StoreSetting` (termasuk override tarif express).
 - [x] `tests/integration/order.lifecycle.service.test.ts`: pembatalan, anti-IDOR, status tidak dapat dibatalkan, cancel berulang, expiry idempoten, order belum jatuh tempo, cancel-vs-expiry paralel, expiry lazy, dan invariant ledger.
 - [x] `tests/integration/helpers/order-lifecycle.ts`: helper data serta pemeriksaan skenario lifecycle.
 
@@ -192,13 +193,13 @@ Belum ada Server Action untuk `expireDueOrders`; metode tersebut hanya dipanggil
 ## 12. Keputusan dan Risiko Tersisa
 
 - `paymentInstruction` tetap minimal `{ method, amount, expiresAt }`; simulasi/retry dicatat pada [payment-simulated.md](./payment-simulated.md), sedangkan instruksi provider nyata di luar scope R0.
-- `revalidatePath` dipakai karena belum ada cache tag yang cocok; invalidasi tag dapat dievaluasi saat cache/tag fitur tersedia.
-- Tarif shipping disimpan satu kali pada `orderRules.ts`; wiring UI harus menggunakan `SHIPPING_COSTS`, bukan salinan di ViewModel.
+- `revalidatePath` tetap dipakai untuk route dinamis; `updateTag("store-settings")` disiapkan untuk migrasi `cacheComponents`/`"use cache"` berikutnya.
+- Tarif shipping dan ETA disimpan di `StoreSetting` (`shipping_rates`) dan dibaca server-side saat render `/checkout` maupun saat `placeOrder`; tidak ada salinan tarif di client.
 - Promo tidak termasuk task ini. Tidak ada perubahan schema/migration.
 
 ### Pekerjaan lanjutan (di luar task 6)
 
 a. `CartProvider` masih memakai `localStorage`; sinkronisasi seluruh bag account di luar submit checkout belum dikerjakan.
 b. `/checkout` belum mengarahkan Visitor ke `/login?callbackUrl=/checkout`.
-c. Tarif shipping masih diduplikasi di `useCheckoutViewModel`; gunakan `SHIPPING_COSTS` dari `orderRules.ts`.
+c. Tarif shipping kini dibaca dari `StoreSetting` (`shipping_rates`) via `storeSettingsService`; tidak ada lagi duplikasi tarif di `useCheckoutViewModel`.
 d. `expireDueOrders` belum memiliki pemicu resmi; tentukan tombol Owner `adminExpireOrdersNow` atau cron.
