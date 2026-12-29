@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Role, ProductStatus } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import { requireRole } from "@/server/auth/guards";
@@ -9,6 +9,7 @@ import type { ActionResult } from "@/lib/action-result";
 import type { ReportSalesSummaryDTO } from "@/models/types/report";
 import { toActionResult } from "@/server/lib/errors";
 import { reportService } from "@/server/services/report.service";
+import { updateProductStatus } from "@/server/services/admin-product.service";
 import type {
   AdminDashboardDataDTO,
   AdminOrderStatus,
@@ -128,10 +129,7 @@ export async function adminUpdateProductStatusAction(params: {
   try {
     await requireOwner();
 
-    await prisma.product.update({
-      where: { id: params.productId },
-      data: { status: params.status as ProductStatus },
-    });
+    await updateProductStatus(params.productId, params.status);
 
     revalidatePath("/admin");
     revalidatePath("/shop");

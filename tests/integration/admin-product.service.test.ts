@@ -1,5 +1,5 @@
 import { CategorySlot, InventoryMovementType, ProductStatus, Role } from "@prisma/client";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthContext } from "@/server/auth/guards";
 import { prisma } from "@/server/db/prisma";
@@ -37,12 +37,28 @@ vi.mock("@/server/auth/guards", () => ({
 const runPrefix = `__test_admin_product_${Date.now()}`;
 const createdProductIds: string[] = [];
 const createdCollectionIds: string[] = [];
+const createdUserIds: string[] = [];
+let ownerId = "";
 const createdCategoryIds: string[] = [];
 let sequence = 0;
 
 function nextName(): string {
   sequence += 1;
   return `Admin Product ${sequence}`;
+}
+
+async function createOwner(): Promise<void> {
+  const owner = await prisma.user.create({
+    data: {
+      email: `${runPrefix}@test.local`,
+      name: "Admin Test Owner",
+      passwordHash: "test-password-hash",
+      role: Role.OWNER,
+    },
+    select: { id: true },
+  });
+  ownerId = owner.id;
+  createdUserIds.push(owner.id);
 }
 
 async function createTaxonomy(): Promise<{ collectionSlug: string; categorySlug: string }> {
@@ -129,15 +145,21 @@ async function cleanup(): Promise<void> {
   });
   await prisma.productColor.deleteMany({ where: { productId: { in: createdProductIds } } });
   await prisma.product.deleteMany({ where: { id: { in: createdProductIds } } });
+  await prisma.auditLog.deleteMany({ where: { actorUserId: { in: createdUserIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
   await prisma.collection.deleteMany({ where: { id: { in: createdCollectionIds } } });
   await prisma.category.deleteMany({ where: { id: { in: createdCategoryIds } } });
   await prisma.$disconnect();
 }
 
 describe.skipIf(process.env.NODE_ENV === "production")("admin product service integration", () => {
+  beforeAll(async () => {
+    await createOwner();
+  });
+
   beforeEach(() => {
     authState.currentUser = {
-      userId: `${runPrefix}-owner`,
+      userId: ownerId,
       email: `${runPrefix}@test.local`,
       name: "Admin Test Owner",
       role: Role.OWNER,
@@ -161,6 +183,11 @@ describe.skipIf(process.env.NODE_ENV === "production")("admin product service in
     expect(product.colors[0]?.variants).toMatchObject([
       { sku: input.colors[0]?.variants[0]?.sku, stock: 10 },
     ]);
+    await expect(
+      prisma.auditLog.findFirst({
+        where: { actorUserId: ownerId, action: "PRODUCT_CREATED", entity: product.id },
+      })
+    ).resolves.toMatchObject({ channel: "WEB" });
   });
 
   it("updates the aggregate and removes unreferenced children", async () => {

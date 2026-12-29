@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AuditChannel, OrderStatus, ProductStatus } from "@prisma/client";
+import { OrderStatus, ProductStatus } from "@prisma/client";
 import {
   formatHelpMessage,
   formatLowStockMessage,
@@ -12,6 +12,7 @@ import {
   parseTelegramCommand,
 } from "@/models/domain/telegramFormatter";
 import { prisma } from "@/server/db/prisma";
+import { auditRepository } from "@/server/repositories/audit.repository";
 import { reportService } from "@/server/services/report.service";
 import { storeSettingsService } from "@/server/services/store-settings.service";
 
@@ -73,8 +74,12 @@ async function getSalesReport(
 }
 
 export const telegramSimulatorService = {
-  async runCommand(rawCommand: string, actorUserId: string, now = new Date()): Promise<string> {
-    const { command, arg } = parseTelegramCommand(rawCommand);
+  async executeCommand(
+    rawCommand: string,
+    command: string,
+    arg: string,
+    now: Date
+  ): Promise<string> {
     const timestampWib = formatWibTimestamp(now);
     let reply = "";
 
@@ -157,16 +162,28 @@ export const telegramSimulatorService = {
         reply = `Unknown command "${rawCommand}". Type /help to see available monitoring commands.`;
     }
 
-    await prisma.auditLog.create({
-      data: {
-        actorUserId,
-        channel: AuditChannel.SIMULATOR,
-        action: "TELEGRAM_COMMAND",
-        entity: command || "UNKNOWN",
-        metadata: { rawCommand, executedAt: now.toISOString() },
-      },
-    });
-
     return reply;
+  },
+
+  async runCommand(rawCommand: string, actorUserId: string, now = new Date()): Promise<string> {
+    const parsed = parseTelegramCommand(rawCommand);
+    let succeeded = false;
+    try {
+      const reply = await this.executeCommand(rawCommand, parsed.command, parsed.arg, now);
+      succeeded = true;
+      return reply;
+    } finally {
+      await auditRepository.createSimulatorLog({
+        actorUserId,
+        action: "TELEGRAM_COMMAND",
+        entity: parsed.command || "UNKNOWN",
+        metadata: {
+          command: parsed.command || "UNKNOWN",
+          hasArgument: Boolean(parsed.arg),
+          succeeded,
+          executedAt: now.toISOString(),
+        },
+      });
+    }
   },
 };

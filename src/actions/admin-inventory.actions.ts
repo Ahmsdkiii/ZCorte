@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AuditChannel, InventoryMovementType, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { z } from "zod";
 import { requireRole } from "@/server/auth/guards";
 import { prisma } from "@/server/db/prisma";
 import type { AdminInventoryDataDTO, InventoryMovementDTO } from "@/models/types/admin-ops";
+import { adminInventoryService } from "@/server/services/admin-inventory.service";
 
 const adjustStockSchema = z.object({
   variantId: z.string().min(1),
@@ -83,7 +84,7 @@ export async function adjustVariantStockAction(input: {
   reason: string;
 }): Promise<AdminOpsActionResult> {
   try {
-    const owner = await requireRole(Role.OWNER);
+    await requireRole(Role.OWNER);
     const parsed = adjustStockSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -94,50 +95,11 @@ export async function adjustVariantStockAction(input: {
 
     const { variantId, newStock, lowStockThreshold, reason } = parsed.data;
 
-    await prisma.$transaction(async (tx) => {
-      const existing = await tx.productVariant.findUnique({
-        where: { id: variantId },
-        select: { id: true, sku: true, stock: true, lowStockThreshold: true },
-      });
-
-      if (!existing) {
-        throw new Error("Product variant not found.");
-      }
-
-      const delta = newStock - existing.stock;
-
-      await tx.productVariant.update({
-        where: { id: existing.id },
-        data: { stock: newStock, lowStockThreshold },
-      });
-
-      if (delta !== 0) {
-        await tx.inventoryMovement.create({
-          data: {
-            variantId: existing.id,
-            actorUserId: owner.userId,
-            type: InventoryMovementType.ADJUSTMENT,
-            delta,
-            reason,
-          },
-        });
-      }
-
-      await tx.auditLog.create({
-        data: {
-          actorUserId: owner.userId,
-          channel: AuditChannel.WEB,
-          action: "INVENTORY_ADJUSTMENT",
-          entity: existing.sku,
-          metadata: {
-            previousStock: existing.stock,
-            newStock,
-            delta,
-            lowStockThreshold,
-            reason,
-          },
-        },
-      });
+    await adminInventoryService.adjustVariantStock({
+      variantId,
+      newStock,
+      lowStockThreshold,
+      reason,
     });
 
     revalidatePath("/admin/inventory");

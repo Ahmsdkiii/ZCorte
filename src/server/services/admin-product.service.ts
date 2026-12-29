@@ -1,10 +1,11 @@
 import "server-only";
 
-import { Prisma, Role } from "@prisma/client";
+import { Prisma, ProductStatus, Role } from "@prisma/client";
 
 import { requireRole } from "@/server/auth/guards";
 import { AppError } from "@/server/lib/errors";
 import { withTransaction, type TransactionClient } from "@/server/db/transaction";
+import { auditRepository } from "@/server/repositories/audit.repository";
 import {
   archiveAdminProduct,
   createAdminProduct,
@@ -52,14 +53,24 @@ async function resolveReferences(input: AdminProductInput, client: TransactionCl
 }
 
 export async function createProduct(input: AdminProductInput): Promise<AdminProductRecord> {
-  await requireRole(Role.OWNER);
+  const owner = await requireRole(Role.OWNER);
   const slug = slugify(input.name);
   if (!slug) throw new AppError("VALIDATION_ERROR", "Product name cannot produce a valid slug.");
 
   try {
     return await withTransaction(async (tx) => {
       const { collection, category } = await resolveReferences(input, tx);
-      return createAdminProduct(input, slug, collection.id, category.id, tx);
+      const product = await createAdminProduct(input, slug, collection.id, category.id, tx);
+      await auditRepository.createWebLog(
+        {
+          actorUserId: owner.userId,
+          action: "PRODUCT_CREATED",
+          entity: product.id,
+          metadata: { slug: product.slug, name: product.name },
+        },
+        tx
+      );
+      return product;
     });
   } catch (error) {
     return mapDatabaseError(error);
@@ -70,7 +81,7 @@ export async function updateProduct(
   productId: string,
   input: AdminProductInput
 ): Promise<AdminProductRecord> {
-  await requireRole(Role.OWNER);
+  const owner = await requireRole(Role.OWNER);
   if (input.id !== productId)
     throw new AppError("VALIDATION_ERROR", "Product ID does not match payload.");
   const slug = slugify(input.name);
@@ -81,20 +92,65 @@ export async function updateProduct(
       const existing = await findAdminProductById(productId, tx);
       if (!existing) throw new AppError("NOT_FOUND", "Product was not found.");
       const { collection, category } = await resolveReferences(input, tx);
-      return updateAdminProduct(productId, input, slug, collection.id, category.id, tx);
+      const product = await updateAdminProduct(
+        productId,
+        input,
+        slug,
+        collection.id,
+        category.id,
+        tx
+      );
+      await auditRepository.createWebLog(
+        {
+          actorUserId: owner.userId,
+          action: "PRODUCT_UPDATED",
+          entity: product.id,
+          metadata: { slug: product.slug, name: product.name },
+        },
+        tx
+      );
+      return product;
     });
   } catch (error) {
     return mapDatabaseError(error);
   }
 }
 
+export async function updateProductStatus(productId: string, status: ProductStatus): Promise<void> {
+  const owner = await requireRole(Role.OWNER);
+  await withTransaction(async (tx) => {
+    const product = await findAdminProductById(productId, tx);
+    if (!product) throw new AppError("NOT_FOUND", "Product was not found.");
+    await tx.product.update({ where: { id: productId }, data: { status } });
+    await auditRepository.createWebLog(
+      {
+        actorUserId: owner.userId,
+        action: "PRODUCT_STATUS_UPDATED",
+        entity: product.id,
+        metadata: { fromStatus: product.status, toStatus: status, slug: product.slug },
+      },
+      tx
+    );
+  });
+}
+
 export async function archiveProduct(productId: string): Promise<AdminProductRecord> {
-  await requireRole(Role.OWNER);
+  const owner = await requireRole(Role.OWNER);
   try {
     return await withTransaction(async (tx) => {
       const existing = await findAdminProductById(productId, tx);
       if (!existing) throw new AppError("NOT_FOUND", "Product was not found.");
-      return archiveAdminProduct(productId, tx);
+      const product = await archiveAdminProduct(productId, tx);
+      await auditRepository.createWebLog(
+        {
+          actorUserId: owner.userId,
+          action: "PRODUCT_ARCHIVED",
+          entity: product.id,
+          metadata: { slug: product.slug, name: product.name },
+        },
+        tx
+      );
+      return product;
     });
   } catch (error) {
     return mapDatabaseError(error);

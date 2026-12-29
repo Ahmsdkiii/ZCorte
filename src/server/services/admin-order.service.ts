@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireRole } from "@/server/auth/guards";
 import { withTransaction } from "@/server/db/transaction";
 import type { AdminOrderDTO } from "@/models/types/admin";
+import { auditRepository } from "@/server/repositories/audit.repository";
 import { AppError } from "@/server/lib/errors";
 import {
   adminOrderRepository,
@@ -148,6 +149,19 @@ export const adminOrderService = {
         },
         tx
       );
+      await auditRepository.createWebLog(
+        {
+          actorUserId: owner.userId,
+          action: "ORDER_STATUS_UPDATED",
+          entity: order.orderNumber,
+          metadata: {
+            fromStatus: order.status,
+            toStatus: input.toStatus,
+            ...(shipment ? { courier: shipment.courier, trackingNumber: shipment.trackingNo } : {}),
+          },
+        },
+        tx
+      );
       const saved = await adminOrderRepository.findById(order.id, tx);
       if (!saved) throw new AppError("NOT_FOUND", "Order not found.");
       return toDto(saved);
@@ -155,7 +169,16 @@ export const adminOrderService = {
   },
 
   async expireOverdue(): Promise<{ expiredCount: number }> {
-    await requireRole(Role.OWNER);
-    return expireAllDueOrders();
+    const owner = await requireRole(Role.OWNER);
+    const result = await expireAllDueOrders();
+    if (result.expiredCount > 0) {
+      await auditRepository.createWebLog({
+        actorUserId: owner.userId,
+        action: "ORDERS_EXPIRED",
+        entity: "Order",
+        metadata: { expiredCount: result.expiredCount },
+      });
+    }
+    return result;
   },
 };
