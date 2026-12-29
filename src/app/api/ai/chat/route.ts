@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { auth } from "@/auth";
 import { isAppError, toActionResult } from "@/server/lib/errors";
 import { assertPublicRateLimit } from "@/server/lib/public-rate-limit";
 import { assistantService } from "@/server/services/assistant.service";
@@ -25,7 +26,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await assistantService.respond(parsed.data.message);
+    const session = await auth();
+    const userId = typeof session?.user?.id === "string" ? session.user.id : undefined;
+    const result = await assistantService.respond(parsed.data.message, userId);
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     return NextResponse.json(toActionResult(error), {
