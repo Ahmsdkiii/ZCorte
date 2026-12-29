@@ -1,9 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import { useCart } from "@/components/providers/CartProvider";
-import { getAvailableSizes, getGalleryImages, getProductColor, isOneSize } from "@/lib/product";
+import { notify } from "@/lib/notify";
+import {
+  getAvailableSizes,
+  getGalleryImages,
+  getProductColor,
+  getProductStock,
+  getSelectedVariantId,
+  getStockStatus,
+  isOneSize,
+  StockStatus,
+} from "@/models/domain/productRules";
 
 export function useProductDetailViewModel(product: Product) {
   const [selectedColorId, setSelectedColorId] = useState<ProductColorId>(
@@ -21,6 +31,33 @@ export function useProductDetailViewModel(product: Product) {
   const galleryImages = getGalleryImages(product, selectedColorId);
   const oneSize = isOneSize(product);
 
+  const currentStock = useMemo(
+    () => getProductStock(product, selectedColorId, oneSize ? null : selectedSize),
+    [product, selectedColorId, oneSize, selectedSize]
+  );
+
+  const selectedVariantId = useMemo(
+    () => getSelectedVariantId(product, selectedColorId, oneSize ? null : selectedSize),
+    [product, selectedColorId, oneSize, selectedSize]
+  );
+
+  const stockStatus: StockStatus = useMemo(() => {
+    if (!oneSize && !selectedSize) {
+      // If size is not selected yet, check if any size has stock
+      const totalAvailableStock = availableSizes.reduce(
+        (sum, s) => sum + getProductStock(product, selectedColorId, s),
+        0
+      );
+      return totalAvailableStock > 0 ? "in_stock" : "out_of_stock";
+    }
+    return getStockStatus(currentStock);
+  }, [oneSize, selectedSize, availableSizes, product, selectedColorId, currentStock]);
+
+  const isAddToCartDisabled =
+    (!oneSize && selectedSize !== null && currentStock <= 0) ||
+    (oneSize && currentStock <= 0) ||
+    quantity > currentStock;
+
   const handleSelectColor = (colorId: ProductColorId) => {
     setSelectedColorId(colorId);
     setErrorMessage(null);
@@ -36,15 +73,52 @@ export function useProductDetailViewModel(product: Product) {
   const handleSelectSize = (size: ProductSize) => {
     setSelectedSize(size);
     setErrorMessage(null);
+    // Adjust quantity if exceeds new size's stock
+    const sizeStock = getProductStock(product, selectedColorId, size);
+    if (sizeStock > 0 && quantity > sizeStock) {
+      setQuantity(sizeStock);
+    }
+  };
+
+  const handleChangeQuantity = (newQty: number) => {
+    const maxQty = Math.max(1, currentStock > 0 ? currentStock : 10);
+    const clamped = Math.min(Math.max(1, newQty), maxQty);
+    setQuantity(clamped);
   };
 
   const handleAddToBag = () => {
     if (!oneSize && !selectedSize) {
-      setErrorMessage("Please choose a size before adding to bag.");
+      const msg = "Please select a size before adding to your bag.";
+      setErrorMessage(msg);
+      notify.warning("Select a Size", msg);
+      // Focus size selector element if present
+      const sizeSelectorElem = document.querySelector<HTMLButtonElement>(
+        '[data-testid="size-selector-btn"]'
+      );
+      sizeSelectorElem?.focus();
       return;
     }
+
+    if (currentStock <= 0) {
+      const msg = "This variant is currently out of stock.";
+      setErrorMessage(msg);
+      notify.error("Out of Stock", msg);
+      return;
+    }
+
+    if (quantity > currentStock) {
+      const msg = `Only ${currentStock} item(s) available in this variant.`;
+      setErrorMessage(msg);
+      notify.warning("Limited Stock", msg);
+      return;
+    }
+
     addItem(product, oneSize ? null : selectedSize, quantity, selectedColorId);
     setErrorMessage(null);
+    notify.success(
+      "Added to Bag",
+      `${product.name}${selectedSize ? ` (${selectedSize})` : ""} × ${quantity}`
+    );
   };
 
   const nextImage = () => {
@@ -62,11 +136,15 @@ export function useProductDetailViewModel(product: Product) {
     availableSizes,
     oneSize,
     quantity,
-    setQuantity,
+    setQuantity: handleChangeQuantity,
     activeImageIndex,
     isFullscreen,
     errorMessage,
     galleryImages,
+    currentStock,
+    selectedVariantId,
+    stockStatus,
+    isAddToCartDisabled,
     handleSelectColor,
     handleSelectSize,
     handleAddToBag,
@@ -76,3 +154,5 @@ export function useProductDetailViewModel(product: Product) {
     setIsFullscreen,
   };
 }
+
+export type ProductDetailViewModel = ReturnType<typeof useProductDetailViewModel>;

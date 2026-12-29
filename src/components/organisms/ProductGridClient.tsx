@@ -18,6 +18,9 @@ export function ProductGridClient({ products, fourColsOnWide = false }: ProductG
     selectedColorId,
     selectedSize,
     isOpen,
+    currentStock,
+    selectedVariantId,
+    stockStatus,
     setSelectedSize,
     handleSelectColor,
     openQuickAdd,
@@ -53,6 +56,9 @@ export function ProductGridClient({ products, fourColsOnWide = false }: ProductG
         selectedColorId={selectedColorId}
         isOpen={isOpen}
         selectedSize={selectedSize}
+        currentStock={currentStock}
+        selectedVariantId={selectedVariantId}
+        stockStatus={stockStatus}
         onSelectColor={handleSelectColor}
         onSelectSize={setSelectedSize}
         onConfirm={confirmAdd}

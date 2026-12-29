@@ -44,7 +44,7 @@ export function ProductGallerySection({
         <Image
           key={currentImage}
           src={currentImage}
-          alt={`${product.name} concept in ${activeColor.name}, view ${activeImageIndex + 1}`}
+          alt={`${product.name} in ${activeColor.name}, view ${activeImageIndex + 1}`}
           fill
           priority
           sizes="(max-width: 767px) 100vw, 60vw"
