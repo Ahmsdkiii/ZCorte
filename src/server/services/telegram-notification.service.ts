@@ -13,6 +13,7 @@ import type {
   TelegramNotificationType,
 } from "@/models/types/telegram";
 import { prisma } from "@/server/db/prisma";
+import { storeSettingsService } from "@/server/services/store-settings.service";
 
 function extractNotificationText(raw: unknown): { title: string; body: string } {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -87,10 +88,11 @@ export const telegramNotificationService = {
     const recipientKey = `owner:${ownerUserId}`;
     const now = new Date();
     let syncedCount = 0;
+    const threshold = await storeSettingsService.getDefaultLowStockThreshold();
 
     const [lowVariants, paidOrders] = await Promise.all([
       prisma.productVariant.findMany({
-        where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: 5 } },
+        where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: threshold } },
         include: { product: { select: { name: true } }, color: { select: { name: true } } },
         take: 10,
       }),

@@ -1,5 +1,3 @@
-import type { ShippingMethodId } from "../types/checkout";
-
 export interface OrderLineForTotal {
   unitPrice: number;
   quantity: number;
@@ -12,11 +10,6 @@ export interface OrderTotals {
 }
 
 export const ORDER_NUMBER_PREFIX = "ZCT";
-
-export const SHIPPING_COSTS = {
-  standard: 0,
-  express: 45_000,
-} satisfies Record<ShippingMethodId, number>;
 
 function assertNonNegativeSafeInteger(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -81,8 +74,4 @@ export function formatOrderNumber(
   }
 
   return `${prefix.trim()}-${period}-${String(seq).padStart(4, "0")}`;
-}
-
-export function shippingCostFor(shippingId: ShippingMethodId): number {
-  return SHIPPING_COSTS[shippingId];
 }

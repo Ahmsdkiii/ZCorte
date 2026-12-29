@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default async function AdminSettingsPage() {
   const result = await getAdminSettingsDataAction();
-  if (!result.success || !result.data) {
+  if (!result.ok) {
     redirect("/admin/login?callbackUrl=/admin/settings");
   }
 

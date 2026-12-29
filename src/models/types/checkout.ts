@@ -10,6 +10,8 @@ export interface ShippingMethodOption {
   description: string;
 }
 
+export type ShippingMethodOptions = [ShippingMethodOption, ...ShippingMethodOption[]];
+
 export interface PaymentMethodOption {
   id: PaymentMethodId;
   label: string;

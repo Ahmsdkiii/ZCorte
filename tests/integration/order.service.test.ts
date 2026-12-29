@@ -15,6 +15,11 @@ import {
   type TestUserRecord,
   type TestVariantRecord,
 } from "./helpers/test-data";
+import {
+  restoreStoreSettings,
+  setShippingRatesForTest,
+  snapshotStoreSettings,
+} from "./helpers/store-settings";
 
 const mockAuthState = vi.hoisted(() => {
   if ((!process.env.DATABASE_URL || !process.env.DATABASE_URL_TEST) && process.loadEnvFile) {
@@ -161,7 +166,16 @@ async function createPendingOrders(userId: string, count: number): Promise<void>
 describe.skipIf(process.env.NODE_ENV === "production")(
   "orderService.placeOrder integration",
   () => {
+    let settingSnapshot: Awaited<ReturnType<typeof snapshotStoreSettings>> = [];
+
     beforeAll(async () => {
+      settingSnapshot = await snapshotStoreSettings();
+      await setShippingRatesForTest({
+        standard: 15_000,
+        standardEta: "3–5 business days",
+        express: 45_000,
+        expressEta: "1–2 business days",
+      });
       userA = await createTestUser("order_a");
       userB = await createTestUser("order_b");
     });
@@ -180,6 +194,7 @@ describe.skipIf(process.env.NODE_ENV === "production")(
           where: { variantId: { in: createdVariantIds } },
         });
       }
+      await restoreStoreSettings(settingSnapshot);
       await cleanupTestData();
     });
 
@@ -197,16 +212,42 @@ describe.skipIf(process.env.NODE_ENV === "production")(
 
       expect(result.orderNumber).toMatch(/^ZCT-\d{4}-\d{4}$/);
       expect(order?.subtotal).toBe(550_000);
+      expect(order?.shippingCost).toBe(15_000);
+      expect(order?.total).toBe(565_000);
       expect(order?.items[0]?.unitPrice).toBe(275_000);
       expect(order?.items[0]?.quantity).toBe(2);
       expect(order?.payments[0]?.status).toBe("PENDING");
       expect(order?.payments[0]?.providerRef?.startsWith(`sim_${result.orderNumber}_`)).toBe(true);
       expect(order?.inventoryMovements[0]?.delta).toBe(-2);
       expect(order?.statusHistory[0]?.toStatus).toBe(OrderStatus.PENDING_PAYMENT);
-      expect(result.paymentInstruction).toMatchObject({ method: "VA", amount: 550_000 });
+      expect(result.paymentInstruction).toMatchObject({ method: "VA", amount: 565_000 });
       expect(result.paymentInstruction.expiresAt).toBe(order?.expiresAt.toISOString());
       expect(cart?.items).toHaveLength(0);
       await expectStockLedgerInvariant(variant.variantId);
+    });
+
+    it("uses updated shipping rates from StoreSetting for express orders", async () => {
+      await setShippingRatesForTest({
+        standard: 12_000,
+        standardEta: "4–6 business days",
+        express: 38_000,
+        expressEta: "1–2 business days",
+      });
+      const variant = await createStockedVariant(3, 100_000);
+      await addItemToCart(userA, variant.variantId, 1);
+
+      const result = await orderService.placeOrder({ ...createInput(), shippingId: "express" });
+      const order = await prisma.order.findUniqueOrThrow({
+        where: { orderNumber: result.orderNumber },
+        select: { shippingCost: true, total: true, shippingMethod: true },
+      });
+
+      expect(order).toEqual({
+        shippingCost: 38_000,
+        total: 138_000,
+        shippingMethod: "express",
+      });
+      expect(result.paymentInstruction.amount).toBe(138_000);
     });
 
     it("returns the existing order for a repeated idempotency key", async () => {

@@ -1,5 +1,4 @@
 import { ID_PHONE_REGEX, ID_POSTAL_CODE_REGEX } from "@/lib/validation";
-import { SHIPPING_COSTS } from "@/models/domain/orderRules";
 import type { CartItem } from "@/models/types/cart";
 import type {
   CheckoutFormData,
@@ -7,25 +6,7 @@ import type {
   PaymentMethodId,
   PaymentMethodOption,
   ShippingMethodId,
-  ShippingMethodOption,
 } from "@/models/types/checkout";
-
-export const SHIPPING_METHODS: [ShippingMethodOption, ...ShippingMethodOption[]] = [
-  {
-    id: "standard",
-    label: "Standard Ground Dispatch",
-    eta: "3–5 Business Days",
-    price: SHIPPING_COSTS.standard,
-    description: "Complimentary tracked regional dispatch for all ZCorté apparel & equipment.",
-  },
-  {
-    id: "express",
-    label: "Express Priority Courier",
-    eta: "1–2 Business Days",
-    price: SHIPPING_COSTS.express,
-    description: "Expedited air & priority urban courier with direct signature handoff.",
-  },
-];
 
 export const PAYMENT_METHODS: [PaymentMethodOption, ...PaymentMethodOption[]] = [
   {

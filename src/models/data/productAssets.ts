@@ -1,4 +1,4 @@
-const REGISTERED_PRODUCT_ASSETS = [
+export const REGISTERED_PRODUCT_ASSETS = [
   "/images/products/utility-overshirt-olive-front.webp",
   "/images/products/utility-overshirt-olive-back.webp",
   "/images/products/utility-overshirt-graphite-front.jpeg",

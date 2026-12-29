@@ -1,3 +1,6 @@
+import type { BrandStoryContentDTO } from "./brand-story";
+import type { StoryStepAdminDTO, StoryStepScope } from "./story";
+
 export interface InventoryVariantDTO {
   id: string;
   sku: string;
@@ -27,20 +30,18 @@ export interface AdminInventoryDataDTO {
 
 export interface OperationalSettingsDTO {
   standardRate: number;
+  standardEta: string;
   expressRate: number;
+  expressEta: string;
   defaultLowStockThreshold: number;
 }
 
-export interface BrandStorySettingsFormDTO {
-  headline: string;
-  story: string;
-  process: string;
-  materialsAndMakers: string;
-}
+export type BrandStorySettingsFormDTO = BrandStoryContentDTO;
 
 export interface AdminSettingsDataDTO {
   operational: OperationalSettingsDTO;
   brandStory: BrandStorySettingsFormDTO;
+  storySteps: Record<StoryStepScope, StoryStepAdminDTO[]>;
 }
 
 export type AuditChannelValue = "WEB" | "SIMULATOR" | "TELEGRAM";
