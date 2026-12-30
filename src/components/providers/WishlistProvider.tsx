@@ -33,6 +33,9 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         setIsAuthenticated(res.authenticated);
         setWishlistedIds(new Set(res.productIds));
       })
+      .catch(() => {
+        if (active) notify.error("Wishlist Error", "Could not load your wishlist.");
+      })
       .finally(() => {
         if (active) setIsLoading(false);
       });
