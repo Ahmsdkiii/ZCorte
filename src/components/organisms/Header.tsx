@@ -2,25 +2,20 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
 import { Icon } from "@/components/atoms";
-import { HeaderSearch } from "@/components/organisms/HeaderSearch";
 import { useHeaderViewModel } from "@/hooks/useHeaderViewModel";
-import { NAV_ITEMS, SITE_NAME } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
+const NAV_LINKS = [
+  { num: "01", label: "Explore", href: "/#brand" },
+  { num: "02", label: "TACTIX", href: "/collections/tactix", collection: "tactix" },
+  { num: "03", label: "APEXTIVE", href: "/collections/apextive", collection: "apextive" },
+  { num: "04", label: "OUTDOOR", href: "/collections/outdoor", collection: "outdoor" },
+] as const;
+
 export function Header() {
-  const {
-    pathname,
-    isCommerce,
-    totalCount,
-    toggleCart,
-    dialogRef,
-    isMenuOpen,
-    openMenu,
-    closeMenu,
-    handleDialogBackdropClick,
-  } = useHeaderViewModel();
+  const { pathname, isCommerce, totalCount, toggleCart, dialogRef, openMenu, closeMenu } =
+    useHeaderViewModel();
 
   return (
     <header
@@ -31,20 +26,20 @@ export function Header() {
     >
       <Link
         href="/"
-        aria-label={`${SITE_NAME} home`}
+        aria-label="APEX home"
         className={cn(
           "relative font-display font-black leading-none tracking-[-0.06em] [-webkit-text-stroke:1.1px_currentColor]",
-          isCommerce ? "text-[30px] md:text-[34px]" : "text-[30px] md:text-[36px]"
+          isCommerce ? "text-[32px] md:text-[36px]" : "text-[32px] md:text-[38px]"
         )}
       >
-        {SITE_NAME}
+        APEX
       </Link>
 
       <nav
         aria-label="Main navigation"
         className="hidden items-center gap-5 text-[10px] tracking-[0.06em] md:flex lg:gap-[34px]"
       >
-        {NAV_ITEMS.map((link) => {
+        {NAV_LINKS.map((link) => {
           const isCurrent = pathname === link.href;
           const hasCollection = "collection" in link && link.collection;
           return (
@@ -67,11 +62,6 @@ export function Header() {
       </nav>
 
       <div className="flex items-center gap-3.5 max-[359px]:gap-2 md:gap-[22px]">
-        {/* DESKTOP SEARCH */}
-        <div className="hidden md:block">
-          <HeaderSearch />
-        </div>
-
         <Link
           href="/shop"
           className={cn(
@@ -83,44 +73,20 @@ export function Header() {
           <Icon name="arrow-up-right" size={14} />
         </Link>
 
-        {/* ACCOUNT LINK */}
-        <Link
-          href="/account"
-          aria-label="Account and client portal"
-          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-1.5 text-[10px] tracking-[0.08em] transition-opacity hover:opacity-80 md:text-[11px]"
-        >
-          <Icon name="user" size={15} />
-          <span className="hidden sm:inline">ACCOUNT</span>
-        </Link>
-
         <button
           type="button"
           onClick={toggleCart}
-          aria-label={`Open bag, ${totalCount} ${totalCount === 1 ? "item" : "items"}`}
-          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-2 text-[10px] tracking-[0.08em] text-ink transition-opacity hover:opacity-80 md:text-[11px]"
+          aria-label={`Open bag, ${totalCount} items`}
+          className="whitespace-nowrap text-[10px] tracking-[0.08em] md:text-[11px]"
         >
-          <ShoppingBag size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden sm:inline">BAG</span>
-          <span
-            aria-live="polite"
-            aria-atomic="true"
-            className={cn(
-              "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums leading-none tracking-normal transition-colors",
-              totalCount > 0
-                ? "bg-ink text-surface"
-                : "border border-line bg-surface-raised text-muted"
-            )}
-          >
-            {totalCount}
-          </span>
+          BAG <span className="text-muted">({totalCount})</span>
         </button>
 
         <button
           type="button"
           onClick={openMenu}
           aria-label="Open navigation"
-          aria-expanded={isMenuOpen}
-          aria-controls="mobile-navigation-dialog"
+          aria-expanded="false"
           className="flex h-11 w-11 items-center justify-center md:hidden"
         >
           <Icon name="menu" size={24} />
@@ -128,15 +94,13 @@ export function Header() {
       </div>
 
       <dialog
-        id="mobile-navigation-dialog"
         ref={dialogRef}
-        onClick={handleDialogBackdropClick}
         aria-label="Mobile navigation"
         className="fixed inset-0 z-50 m-0 h-svh max-h-svh w-full max-w-full border-0 bg-surface p-[30px] text-ink backdrop:bg-black/70"
       >
         <div className="mb-[70px] flex items-center justify-between">
-          <span className="relative font-display text-[30px] font-black leading-none tracking-[-0.06em] [-webkit-text-stroke:1.1px_currentColor]">
-            {SITE_NAME}
+          <span className="relative font-display text-[32px] font-black leading-none tracking-[-0.06em] [-webkit-text-stroke:1.1px_currentColor]">
+            APEX
             <span className="absolute top-[3px] -right-3 text-[9px] font-bold tracking-normal [-webkit-text-stroke:0px]">
               ®
             </span>
@@ -151,12 +115,8 @@ export function Header() {
           </button>
         </div>
 
-        <div className="mb-6">
-          <HeaderSearch isMobile onSelectResult={closeMenu} />
-        </div>
-
         <nav aria-label="Mobile links" className="my-6 mb-11 grid">
-          {NAV_ITEMS.map((link) => (
+          {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -173,16 +133,6 @@ export function Header() {
               <Icon name="arrow-up-right" size={18} className="ml-auto shrink-0" />
             </Link>
           ))}
-          {/* Mobile Account Link */}
-          <Link
-            href="/account"
-            onClick={closeMenu}
-            className="flex items-center gap-[18px] border-b border-line py-[23px] font-display text-[clamp(24px,6vw,40px)] font-bold tracking-[-0.04em] text-ink"
-          >
-            <span className="font-body text-[10px] font-normal tracking-widest text-muted">05</span>
-            Account / Sign In
-            <Icon name="arrow-up-right" size={18} className="ml-auto shrink-0" />
-          </Link>
         </nav>
 
         <Link

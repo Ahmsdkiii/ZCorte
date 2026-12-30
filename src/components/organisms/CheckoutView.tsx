@@ -3,15 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import { useCheckoutViewModel } from "@/hooks/useCheckoutViewModel";
-import type { ShippingMethodOptions } from "@/models/types/checkout";
 import { CheckoutFormSection } from "./CheckoutView/CheckoutFormSection";
 import { CheckoutSummarySection } from "./CheckoutView/CheckoutSummarySection";
+import { CheckoutConfirmationSection } from "./CheckoutView/CheckoutConfirmationSection";
 
-interface CheckoutViewProps {
-  shippingMethods: ShippingMethodOptions;
-}
-
-export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
+export function CheckoutView() {
   const {
     items,
     subtotal,
@@ -19,18 +15,19 @@ export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
     total,
     form,
     errors,
+    shippingMethods,
     paymentMethods,
     shippingMethodId,
     paymentMethodId,
     isSubmitting,
-    submitError,
+    submittedOrder,
     updateField,
     setShippingMethodId,
     setPaymentMethodId,
     updateQuantity,
     removeItem,
     handleSubmitOrder,
-  } = useCheckoutViewModel(shippingMethods);
+  } = useCheckoutViewModel();
 
   return (
     <div className="w-full">
@@ -38,26 +35,28 @@ export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
         aria-label="Breadcrumb"
         className="mb-7 flex flex-wrap items-center gap-2 text-[8px] leading-[1.8] tracking-[0.06em] text-muted uppercase md:text-[9px]"
       >
-        <Link href="/" className="hover:text-ink transition-colors">
-          ZCORTÉ
+        <Link href="/" className="hover:text-ink">
+          APEX
         </Link>
         <span>/</span>
-        <Link href="/shop" className="hover:text-ink transition-colors">
+        <Link href="/shop" className="hover:text-ink">
           SHOP
         </Link>
         <span>/</span>
-        <span className="text-ink font-medium">CHECKOUT</span>
+        <span className="text-ink">CHECKOUT</span>
       </nav>
 
-      {items.length === 0 ? (
+      {submittedOrder ? (
+        <CheckoutConfirmationSection order={submittedOrder} />
+      ) : items.length === 0 ? (
         <section
           aria-labelledby="empty-checkout-heading"
           className="border border-line bg-surface-raised px-6 py-16 text-center md:py-24"
         >
-          <p className="eyebrow text-muted">ZCORTÉ / DISPATCH QUEUE</p>
+          <p className="eyebrow text-muted">APEX / DISPATCH QUEUE</p>
           <h1
             id="empty-checkout-heading"
-            className="my-5 text-[clamp(32px,5vw,56px)] font-bold tracking-[-0.04em] text-ink uppercase"
+            className="my-5 text-[clamp(32px,5vw,56px)] tracking-[-0.04em] text-ink uppercase"
           >
             YOUR BAG IS EMPTY.
           </h1>
@@ -74,18 +73,9 @@ export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
         </section>
       ) : (
         <>
-          {submitError && (
-            <p
-              role="alert"
-              aria-live="assertive"
-              className="mb-6 border border-status-error/40 bg-red-50 px-4 py-3 text-xs text-status-error"
-            >
-              {submitError}
-            </p>
-          )}
           <div className="mb-10 border-b border-line pb-7 md:mb-12">
-            <span className="eyebrow block text-muted">ZCORTÉ / ORDER DISPATCH</span>
-            <h1 className="mt-2.5 text-[clamp(34px,5.2vw,68px)] font-bold leading-[0.95] tracking-[-0.045em] text-ink uppercase">
+            <span className="eyebrow block text-muted">APEX / EQUIPMENT DISPATCH</span>
+            <h1 className="mt-2.5 text-[clamp(34px,5.2vw,68px)] leading-[0.95] tracking-[-0.045em] text-ink uppercase">
               PROCEED TO CHECKOUT.
             </h1>
           </div>

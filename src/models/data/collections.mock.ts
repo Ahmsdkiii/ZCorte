@@ -4,7 +4,7 @@ import { ProductCollection } from "../types/product";
 export const mockCollections: Record<ProductCollection, CollectionMeta> = {
   tactix: {
     id: "tactix",
-    name: "ZCORTÉ TACTIX",
+    name: "APEX TACTIX",
     tagline: "READY BY DESIGN.",
     focus: "Readiness & Modern Utility",
     description:
@@ -26,7 +26,7 @@ export const mockCollections: Record<ProductCollection, CollectionMeta> = {
   },
   outdoor: {
     id: "outdoor",
-    name: "ZCORTÉ OUTDOOR",
+    name: "APEX OUTDOOR",
     tagline: "MEET THE ELEMENTS.",
     focus: "Environment & Exploration",
     description:
