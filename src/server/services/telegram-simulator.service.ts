@@ -12,47 +12,20 @@ import {
   parseTelegramCommand,
 } from "@/models/domain/telegramFormatter";
 import { prisma } from "@/server/db/prisma";
-import { inventoryService } from "@/server/services/inventory.service";
 import { reportService } from "@/server/services/report.service";
 
 async function queryLowStock(timestampWib: string) {
-  const variants = await inventoryService.listLow({ activeOnly: true, limit: 15 });
-
-  return formatLowStockMessage(
-    variants.map((variant) => ({
-      productName: variant.productName,
-      categoryName: variant.categoryName,
-      colorName: variant.colorName,
-      size: variant.size,
-      stock: variant.stock,
-      threshold: variant.lowStockThreshold,
-    })),
-    timestampWib
-  );
+  const variants = await reportService.getLowStock(15);
+  return formatLowStockMessage(variants, timestampWib);
 }
 
 async function queryOrdersList(
-  whereStatus: OrderStatus[] | null,
+  whereStatus: OrderStatus[] | undefined,
   title: string,
   timestampWib: string
 ) {
-  const orders = await prisma.order.findMany({
-    where: whereStatus ? { status: { in: whereStatus } } : undefined,
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    include: { items: { select: { quantity: true } } },
-  });
-
-  return formatRecentOrdersMessage(
-    title,
-    orders.map((o) => ({
-      orderNumber: o.orderNumber,
-      status: o.status,
-      total: o.total,
-      itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
-    })),
-    timestampWib
-  );
+  const orders = await reportService.getRecentOrders({ limit: 5, statuses: whereStatus });
+  return formatRecentOrdersMessage(title, orders, timestampWib);
 }
 
 async function getSalesReport(
@@ -103,7 +76,7 @@ export const telegramSimulatorService = {
         break;
       case "/recent_orders":
       case "/orders":
-        reply = await queryOrdersList(null, "5 MOST RECENT ORDERS", timestampWib);
+        reply = await queryOrdersList(undefined, "5 MOST RECENT ORDERS", timestampWib);
         break;
       case "/pending_orders":
         reply = await queryOrdersList(

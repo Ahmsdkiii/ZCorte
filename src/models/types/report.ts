@@ -24,3 +24,19 @@ export interface TopProductReportDTO {
   name: string;
   quantity: number;
 }
+
+export interface LowStockReportDTO {
+  productName: string;
+  categoryName: string;
+  colorName: string;
+  size: string | null;
+  stock: number;
+  threshold: number;
+}
+
+export interface RecentOrderReportDTO {
+  orderNumber: string;
+  status: string;
+  total: number;
+  itemCount: number;
+}
