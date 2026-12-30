@@ -13,6 +13,7 @@ function createSizedProductFixture(): DbProductRecord {
     featured: true,
     fit: "RELAXED",
     material: "Cotton nylon canvas",
+    styleTags: ["utility", 7, "layering"],
     specifications: {
       fit: "Relaxed articulated silhouette.",
       care: "Gentle wash cold.",
@@ -24,6 +25,7 @@ function createSizedProductFixture(): DbProductRecord {
         id: "col_graphite",
         name: "Graphite",
         swatchHex: "#343939",
+        family: "NEUTRAL",
         images: [
           { url: "/images/ctx-2.webp", view: "CONTEXT", sortOrder: 3 },
           { url: "/images/back.webp", view: "BACK", sortOrder: 1 },
@@ -41,6 +43,7 @@ function createSizedProductFixture(): DbProductRecord {
         id: "col_olive",
         name: "Olive",
         swatchHex: "#676b4c",
+        family: "EARTH",
         images: [{ url: "/images/olive-front.webp", view: "FRONT", sortOrder: 0 }],
         variants: [
           { id: "var_o_s", size: "S", stock: 5 },
@@ -67,6 +70,7 @@ describe("mapDbProductToDomain", () => {
     expect(mapped.isConcept).toBe(false);
     expect(mapped.contextImages).toEqual(["/images/ctx-1.webp", "/images/ctx-2.webp"]);
     expect(mapped.relatedProductSlugs).toEqual(["transit-sling", "movement-tee"]);
+    expect(mapped.styleTags).toEqual(["utility", "layering"]);
     expect(mapped.specifications).toEqual({
       concept: "",
       materials: "Cotton nylon canvas",
@@ -78,6 +82,7 @@ describe("mapDbProductToDomain", () => {
     expect(graphite).toEqual({
       id: "graphite",
       name: "Graphite",
+      family: "NEUTRAL",
       swatch: "#343939",
       images: { front: "/images/front.webp", back: "/images/back.webp" },
       stockBySize: { S: 12, M: 0, L: 8, XL: 4 },
@@ -88,6 +93,7 @@ describe("mapDbProductToDomain", () => {
     expect(olive).toEqual({
       id: "olive",
       name: "Olive",
+      family: "EARTH",
       swatch: "#676b4c",
       images: { front: "/images/olive-front.webp", back: "/images/olive-front.webp" },
       unavailableSizes: ["XL"],
@@ -106,6 +112,7 @@ describe("mapDbProductToDomain", () => {
       featured: false,
       fit: "REGULAR",
       material: " ",
+      styleTags: { invalid: true },
       specifications: { materials: "Recycled ripstop nylon" },
       collection: { slug: "tactix" },
       category: { slug: "accessories" },
@@ -114,6 +121,7 @@ describe("mapDbProductToDomain", () => {
           id: "col_slate",
           name: "Slate Blue",
           swatchHex: "#445566",
+          family: "WARM",
           images: [],
           variants: [{ id: "var_one", size: null, stock: 7 }],
         },
@@ -124,6 +132,7 @@ describe("mapDbProductToDomain", () => {
     expect(mapped.colors[0]).toEqual({
       id: "slate-blue",
       name: "Slate Blue",
+      family: "WARM",
       swatch: "#445566",
       images: { front: "", back: "" },
       stockOneSize: 7,
@@ -136,5 +145,6 @@ describe("mapDbProductToDomain", () => {
       care: "",
     });
     expect(mapped.relatedProductSlugs).toEqual([]);
+    expect(mapped.styleTags).toBeUndefined();
   });
 });

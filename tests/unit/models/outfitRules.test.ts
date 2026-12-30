@@ -1,48 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSmartOutfit } from "@/models/domain/outfitRules";
-import type { Product, ProductCategory, ProductCollection } from "@/models/types/product";
-
-function makeProduct(overrides: {
-  id: string;
-  slug: string;
-  name: string;
-  collection: ProductCollection;
-  category: ProductCategory;
-  colorId?: string;
-  colorName?: string;
-  stockM?: number;
-  featured?: boolean;
-  oneSize?: boolean;
-}): Product {
-  const colorId = overrides.colorId ?? "graphite";
-  const colorName = overrides.colorName ?? "Graphite";
-  const stock = overrides.stockM ?? 5;
-
-  return {
-    id: overrides.id,
-    slug: overrides.slug,
-    name: overrides.name,
-    collection: overrides.collection,
-    category: overrides.category,
-    price: 500000,
-    featured: overrides.featured ?? false,
-    description: "Test product",
-    sizes: overrides.oneSize ? [] : ["M", "L"],
-    colors: [
-      {
-        id: colorId,
-        name: colorName,
-        swatch: "#343939",
-        images: { front: "/front.webp", back: "/back.webp" },
-        stockBySize: overrides.oneSize ? undefined : { M: stock, L: 0 },
-        stockOneSize: overrides.oneSize ? stock : undefined,
-      },
-    ],
-    isConcept: false,
-    specifications: { concept: "c", materials: "m", fit: "Regular", care: "Wash cold" },
-    relatedProductSlugs: [],
-  };
-}
+import { buildSmartOutfit, findFirstInStockVariant } from "@/models/domain/outfitRules";
+import { makeProduct } from "./helpers/outfitFixtures";
 
 describe("outfitRules (FR-033)", () => {
   const baseTop = makeProduct({
@@ -51,6 +9,7 @@ describe("outfitRules (FR-033)", () => {
     name: "Movement Tee",
     collection: "tactix",
     category: "tops",
+    colorFamily: "NEUTRAL",
     colorId: "graphite",
   });
 
@@ -136,5 +95,33 @@ describe("outfitRules (FR-033)", () => {
   it("returns empty array when no complementary in-stock candidates exist", () => {
     const result = buildSmartOutfit(baseTop, [baseTop, bagOutOfStock]);
     expect(result).toEqual([]);
+  });
+
+  it("returns null when all sized variants have zero stock", () => {
+    const soldOut = makeProduct({
+      id: "p-sold-out",
+      slug: "sold-out",
+      name: "Sold Out",
+      collection: "outdoor",
+      category: "outerwear",
+      stockM: 0,
+      stockL: 0,
+    });
+
+    expect(findFirstInStockVariant(soldOut)).toBeNull();
+  });
+
+  it("skips the first size when its stock is zero", () => {
+    const product = makeProduct({
+      id: "p-l-only",
+      slug: "l-only",
+      name: "L Only",
+      collection: "outdoor",
+      category: "outerwear",
+      stockM: 0,
+      stockL: 2,
+    });
+
+    expect(findFirstInStockVariant(product)).toEqual({ colorId: "graphite", size: "L" });
   });
 });

@@ -83,6 +83,7 @@ function mapDbColorToVariant(
     return {
       id,
       name: color.name,
+      ...(color.family ? { family: color.family } : {}),
       swatch: color.swatchHex,
       images,
       stockOneSize: oneSizeVariant?.stock ?? 0,
@@ -96,6 +97,7 @@ function mapDbColorToVariant(
   return {
     id,
     name: color.name,
+    ...(color.family ? { family: color.family } : {}),
     swatch: color.swatchHex,
     images,
     ...(unavailableSizes.length > 0 ? { unavailableSizes } : {}),
@@ -143,8 +145,14 @@ function extractRelatedSlugs(relations?: DbProductRelationRecord[]): string[] {
     .map((rel) => rel.targetProduct.slug);
 }
 
+function readStyleTags(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.filter((item): item is string => typeof item === "string");
+}
+
 export function mapDbProductToDomain(record: DbProductRecord): Product {
   const sizes = extractProductSizes(record.colors);
+  const styleTags = readStyleTags(record.styleTags);
   return {
     id: record.id,
     slug: record.slug,
@@ -157,6 +165,7 @@ export function mapDbProductToDomain(record: DbProductRecord): Product {
     featured: record.featured,
     description: record.description,
     sizes,
+    ...(styleTags ? { styleTags } : {}),
     colors: record.colors.map((color) => mapDbColorToVariant(color, sizes)),
     contextImages: extractContextImages(record.colors),
     isConcept: false,

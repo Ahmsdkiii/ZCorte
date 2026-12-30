@@ -15,6 +15,7 @@ const WISHLIST_PRODUCT_SELECT = {
   fit: true,
   material: true,
   specifications: true,
+  styleTags: true,
   collection: { select: { slug: true } },
   category: { select: { slug: true } },
   colors: {
@@ -23,6 +24,7 @@ const WISHLIST_PRODUCT_SELECT = {
       id: true,
       name: true,
       swatchHex: true,
+      family: true,
       images: {
         orderBy: { sortOrder: "asc" as const },
         select: { url: true, view: true, sortOrder: true },

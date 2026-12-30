@@ -15,11 +15,14 @@ export const ALL_SIZES: readonly ProductSize[] = ["S", "M", "L", "XL"];
 
 export type ProductColorId = string;
 
+export type ProductColorFamily = "NEUTRAL" | "EARTH" | "COOL" | "WARM" | "BOLD";
+
 export type ProductSortOption = "featured" | "price-asc" | "price-desc" | "name-asc";
 
 export interface ProductColorVariant {
   id: ProductColorId;
   name: string;
+  family?: ProductColorFamily;
   swatch: string;
   images: {
     front: string;
@@ -50,6 +53,7 @@ export interface Product {
   description: string;
   colors: ProductColorVariant[];
   sizes: ProductSize[];
+  styleTags?: string[];
   contextImages?: string[];
   isConcept: boolean;
   specifications: ProductSpecification;
@@ -111,6 +115,7 @@ export interface DbProductColorRecord {
   id: string;
   name: string;
   swatchHex: string;
+  family?: ProductColorFamily;
   images: DbProductImageRecord[];
   variants: DbProductVariantRecord[];
 }
@@ -130,6 +135,7 @@ export interface DbProductRecord {
   fit: DbProductFit;
   material: string;
   specifications: unknown;
+  styleTags?: unknown;
   collection: { slug: string };
   category: { slug: string };
   colors: DbProductColorRecord[];

@@ -4,6 +4,9 @@ import { Prisma, PrismaClient, ProductStatus } from "@prisma/client";
 
 import type { DbProductRecord, ProductSortOption } from "@/models/types/product";
 import { prisma } from "@/server/db/prisma";
+import { PRODUCT_DETAIL_SELECT } from "@/server/repositories/product.repository-select";
+
+export { PRODUCT_DETAIL_SELECT } from "@/server/repositories/product.repository-select";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -19,44 +22,6 @@ export interface FindCatalogProductsParams {
   page: number;
   pageSize: number;
 }
-
-const PRODUCT_DETAIL_SELECT = {
-  id: true,
-  slug: true,
-  name: true,
-  price: true,
-  description: true,
-  featured: true,
-  fit: true,
-  material: true,
-  specifications: true,
-  collection: { select: { slug: true } },
-  category: { select: { slug: true } },
-  colors: {
-    orderBy: { id: "asc" as const },
-    select: {
-      id: true,
-      name: true,
-      swatchHex: true,
-      images: {
-        orderBy: { sortOrder: "asc" as const },
-        select: { url: true, view: true, sortOrder: true },
-      },
-      variants: {
-        orderBy: { id: "asc" as const },
-        select: { id: true, size: true, stock: true },
-      },
-    },
-  },
-  relationsFrom: {
-    where: { targetProduct: { status: ProductStatus.ACTIVE } },
-    orderBy: { sortOrder: "asc" as const },
-    select: {
-      sortOrder: true,
-      targetProduct: { select: { slug: true, status: true } },
-    },
-  },
-} satisfies Prisma.ProductSelect;
 
 const ACTIVE_PRODUCT_BASE: Prisma.ProductWhereInput = {
   status: ProductStatus.ACTIVE,
