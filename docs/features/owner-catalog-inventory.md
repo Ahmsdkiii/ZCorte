@@ -165,7 +165,7 @@ Server Action → Zod validator → Admin Product Service → Admin Product Repo
 - `docs/features/owner-catalog-inventory.md` — dokumentasi desain dan bukti implementasi.
 - `docs/features/README.md` — status registry fitur.
 - `src/validators/admin-product.schema.ts` — kontrak input admin.
-- `src/server/lib/product-assets.ts` — allowlist aset lokal R0.
+- `src/models/data/productAssets.ts` — allowlist aset lokal R0 (sebelumnya `src/server/lib/product-assets.ts`).
 - `src/server/repositories/admin-product.repository.ts` — query Prisma use case admin.
 - `src/server/services/admin-product.service.ts` — aturan bisnis dan transaction.
 - `src/actions/admin-product.actions.ts` — Server Actions Owner.

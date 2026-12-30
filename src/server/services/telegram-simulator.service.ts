@@ -13,10 +13,12 @@ import {
 } from "@/models/domain/telegramFormatter";
 import { prisma } from "@/server/db/prisma";
 import { reportService } from "@/server/services/report.service";
+import { storeSettingsService } from "@/server/services/store-settings.service";
 
 async function queryLowStock(timestampWib: string) {
+  const threshold = await storeSettingsService.getDefaultLowStockThreshold();
   const variants = await prisma.productVariant.findMany({
-    where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: 5 } },
+    where: { product: { status: ProductStatus.ACTIVE }, stock: { lte: threshold } },
     orderBy: [{ stock: "asc" }, { sku: "asc" }],
     include: {
       product: { select: { name: true, category: { select: { name: true } } } },
@@ -31,7 +33,7 @@ async function queryLowStock(timestampWib: string) {
       colorName: v.color.name,
       size: v.size,
       stock: v.stock,
-      threshold: v.lowStockThreshold,
+      threshold,
     })),
     timestampWib
   );

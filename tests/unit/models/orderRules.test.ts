@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  calculateTotals,
-  formatOrderNumber,
-  orderPeriod,
-  shippingCostFor,
-} from "@/models/domain/orderRules";
+import { calculateTotals, formatOrderNumber, orderPeriod } from "@/models/domain/orderRules";
 
 describe("calculateTotals", () => {
   it("adds item subtotals and integer shipping cost", () => {
@@ -38,12 +33,5 @@ describe("formatOrderNumber", () => {
   it("pads the sequence and allows a configured prefix", () => {
     expect(formatOrderNumber("2612", 7)).toBe("ZCT-2612-0007");
     expect(formatOrderNumber("2612", 12_345, "SHOP")).toBe("SHOP-2612-12345");
-  });
-});
-
-describe("shippingCostFor", () => {
-  it("returns the configured standard and express rates", () => {
-    expect(shippingCostFor("standard")).toBe(0);
-    expect(shippingCostFor("express")).toBe(45_000);
   });
 });

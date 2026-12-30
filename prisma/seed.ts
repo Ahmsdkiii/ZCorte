@@ -565,8 +565,10 @@ const defaultStoreSettings: Array<{ key: string; value: Prisma.InputJsonValue }>
   {
     key: "shipping_rates",
     value: {
-      standard: 25000,
-      express: 50000,
+      standard: 15_000,
+      standardEta: "3–5 business days",
+      express: 45_000,
+      expressEta: "1–2 business days",
     },
   },
   {

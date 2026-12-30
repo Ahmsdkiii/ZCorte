@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
-import { mockStorySteps } from "@/models/data/stories.mock";
 import { StoryStep } from "@/models/types/story";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +11,7 @@ export interface CinemaStoryPinnedProps {
   title?: string;
   skipTarget?: string;
   skipLabel?: string;
-  steps?: StoryStep[];
+  steps: StoryStep[];
   collectionId?: "main" | "tactix" | "apextive" | "outdoor";
 }
 
@@ -22,7 +21,7 @@ export function CinemaStoryPinned({
   title = "BEFORE THE PRODUCT, THERE IS A CONDITION.",
   skipTarget = "#collections",
   skipLabel = "SKIP CINEMATIC SEQUENCE",
-  steps = mockStorySteps,
+  steps,
   collectionId = "main",
 }: CinemaStoryPinnedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
