@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isRegisteredProductAsset } from "@/server/lib/product-assets";
+import { isRegisteredProductAsset } from "@/models/data/productAssets";
 
 const PRODUCT_NAME_MIN_LENGTH = 2;
 const PRODUCT_NAME_MAX_LENGTH = 100;

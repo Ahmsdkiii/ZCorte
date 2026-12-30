@@ -3,10 +3,15 @@
 import React from "react";
 import Link from "next/link";
 import { useCheckoutViewModel } from "@/hooks/useCheckoutViewModel";
+import type { ShippingMethodOptions } from "@/models/types/checkout";
 import { CheckoutFormSection } from "./CheckoutView/CheckoutFormSection";
 import { CheckoutSummarySection } from "./CheckoutView/CheckoutSummarySection";
 
-export function CheckoutView() {
+interface CheckoutViewProps {
+  shippingMethods: ShippingMethodOptions;
+}
+
+export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
   const {
     items,
     subtotal,
@@ -14,7 +19,6 @@ export function CheckoutView() {
     total,
     form,
     errors,
-    shippingMethods,
     paymentMethods,
     shippingMethodId,
     paymentMethodId,
@@ -26,7 +30,7 @@ export function CheckoutView() {
     updateQuantity,
     removeItem,
     handleSubmitOrder,
-  } = useCheckoutViewModel();
+  } = useCheckoutViewModel(shippingMethods);
 
   return (
     <div className="w-full">

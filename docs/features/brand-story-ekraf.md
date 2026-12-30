@@ -25,3 +25,12 @@
 - [x] Tautan ke `/about` tersedia di Header dan Footer.
 - [x] Seksi Brand Story di Homepage menampilkan lencana EKRAF terverifikasi dan tombol menuju `/about`.
 - [x] Mematuhi standar aksesibilitas WCAG 2.2 AA dan batas baris `NFR-06` ($\le 250$ baris per berkas).
+
+## 3. Implementasi Terkini
+
+Penyimpanan, validasi, transaksi, dan invalidasi cache untuk konten Brand Story serta story steps per scope didokumentasikan di [store-settings-and-story.md](./store-settings-and-story.md) (`FR-027a` + `FR-036`). Ringkasnya:
+
+- Narasi dibaca dari `StoreSetting` (`brand_story`) lewat `brandStoryService`; story steps dibaca dari `StoryStep` per `collectionId` (Home memakai `collectionId = null`).
+- Owner mengubah konten di `/admin/settings`; mutasi menulis `AuditLog` dan memanggil `updateTag("brand-story")` + `revalidatePath` untuk `/`, `/about`, dan koleksi terdampak.
+- Bila konten dikosongkan seluruhnya, section Brand Story Home disembunyikan dan `/about` menampilkan versi singkat bawaan (`ABOUT_SHORT_ABOUT_COPY`).
+- Presentasi statis (`craftPillars`, `artisans`, `heroImage`) dipisah ke `src/models/data/brandStoryPresentation.ts`; `stories.mock.ts` dan `storyService.ts` sudah dihapus.

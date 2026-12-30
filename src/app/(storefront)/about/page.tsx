@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/metadata";
-import { getBrandStoryDataAction } from "@/actions/brand-story.actions";
+import { brandStoryService } from "@/server/services/brand-story.service";
 import { AboutStoryView } from "@/components/organisms/About/AboutStoryView";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,6 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function AboutPage() {
-  const result = await getBrandStoryDataAction();
-  return <AboutStoryView data={result.data} />;
+  const data = await brandStoryService.getStorefrontBrandStory();
+  return <AboutStoryView data={data} />;
 }

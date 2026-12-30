@@ -1,31 +1,38 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { FC, FormEvent } from "react";
+import type { FC } from "react";
 import { useRouter } from "next/navigation";
 import {
+  saveStoryStepsAction,
   updateBrandStoryAction,
   updateOperationalSettingsAction,
 } from "@/actions/admin-settings.actions";
 import type { AdminSettingsDataDTO } from "@/models/types/admin-ops";
+import type { StoryStepInput, StoryStepScope } from "@/models/types/story";
 import { AdminSubpageHeader } from "@/components/organisms/Admin/AdminSubpageHeader";
 import { BrandStoryEditorForm } from "@/components/organisms/Admin/Ops/BrandStoryEditorForm";
+import {
+  OperationalSettingsForm,
+  type OperationalSettingsValues,
+} from "@/components/organisms/Admin/Ops/OperationalSettingsForm";
+import { StoryStepEditor } from "@/components/organisms/Admin/Ops/StoryStepEditor";
 import { notify } from "@/lib/notify";
 
 interface AdminSettingsViewProps {
   initialData: AdminSettingsDataDTO;
 }
 
+interface FeedbackState {
+  message: string | null;
+  error: string | null;
+}
+
 export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) => {
   const router = useRouter();
   const [isSavingOps, startOpsTransition] = useTransition();
   const [isSavingStory, startStoryTransition] = useTransition();
-
-  const [opsForm, setOpsForm] = useState({
-    standardRate: String(initialData.operational.standardRate),
-    expressRate: String(initialData.operational.expressRate),
-    lowThreshold: String(initialData.operational.defaultLowStockThreshold),
-  });
+  const [isSavingSteps, startStepsTransition] = useTransition();
 
   const [storyForm, setStoryForm] = useState({
     headline: initialData.brandStory.headline,
@@ -34,39 +41,25 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
     makers: initialData.brandStory.materialsAndMakers,
   });
 
-  const [feedback, setFeedback] = useState<{ message: string | null; error: string | null }>({
-    message: null,
-    error: null,
-  });
+  const [feedback, setFeedback] = useState<FeedbackState>({ message: null, error: null });
 
-  const handleSaveOperational = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const applyFeedback = (ok: boolean, message: string) => {
+    setFeedback(ok ? { message, error: null } : { message: null, error: message });
+    if (ok) notify.success("Settings Saved", message);
+    else notify.error("Save Failed", message);
+  };
+
+  const handleSaveOperational = (values: OperationalSettingsValues) => {
     setFeedback({ message: null, error: null });
-
     startOpsTransition(async () => {
-      const result = await updateOperationalSettingsAction({
-        standardRate: Number.parseInt(opsForm.standardRate, 10) || 0,
-        expressRate: Number.parseInt(opsForm.expressRate, 10) || 0,
-        defaultLowStockThreshold: Number.parseInt(opsForm.lowThreshold, 10) || 0,
-      });
-
-      if (result.success) {
-        const msg = result.message || "Operational settings saved.";
-        setFeedback({ message: msg, error: null });
-        notify.success("Settings Saved", msg);
-        router.refresh();
-      } else {
-        const msg = result.error || "Failed to save settings.";
-        setFeedback({ message: null, error: msg });
-        notify.error("Save Failed", msg);
-      }
+      const result = await updateOperationalSettingsAction(values);
+      applyFeedback(result.ok, result.ok ? "Operational settings saved." : result.message);
+      if (result.ok) router.refresh();
     });
   };
 
-  const handleSaveBrandStory = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSaveBrandStory = () => {
     setFeedback({ message: null, error: null });
-
     startStoryTransition(async () => {
       const result = await updateBrandStoryAction({
         headline: storyForm.headline,
@@ -74,17 +67,20 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
         process: storyForm.processText,
         materialsAndMakers: storyForm.makers,
       });
+      applyFeedback(result.ok, result.ok ? "Brand Story updated." : result.message);
+      if (result.ok) router.refresh();
+    });
+  };
 
-      if (result.success) {
-        const msg = result.message || "Brand Story updated.";
-        setFeedback({ message: msg, error: null });
-        notify.success("Brand Story Published", msg);
-        router.refresh();
-      } else {
-        const msg = result.error || "Failed to save Brand Story.";
-        setFeedback({ message: null, error: msg });
-        notify.error("Publish Failed", msg);
-      }
+  const handleSaveStorySteps = (scope: StoryStepScope, steps: StoryStepInput[]) => {
+    setFeedback({ message: null, error: null });
+    startStepsTransition(async () => {
+      const result = await saveStoryStepsAction({ scope, steps });
+      applyFeedback(
+        result.ok,
+        result.ok ? `${scope.toUpperCase()} story steps saved.` : result.message
+      );
+      if (result.ok) router.refresh();
     });
   };
 
@@ -94,7 +90,7 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
         activeSection="settings"
         eyebrow="FR-027A / STORE CONFIGURATION"
         title="Operational Settings & Brand Story"
-        subtitle="Manage shipping rates, default low-stock thresholds, and live EKRAF narrative for Homepage and /about."
+        subtitle="Manage shipping rates & ETA, default low-stock thresholds, and live EKRAF narrative for Homepage, /about, and collection stories."
       />
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-8">
@@ -115,78 +111,11 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
           </div>
         )}
 
-        <form
-          onSubmit={handleSaveOperational}
-          className="space-y-5 border border-line bg-surface-raised p-6"
-        >
-          <div>
-            <p className="eyebrow text-muted">LOGISTICS &amp; INVENTORY POLICY</p>
-            <h2 className="mt-1 font-display text-lg font-bold uppercase text-ink">
-              Shipping Rates &amp; Low-Stock Threshold
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label
-                htmlFor="rate-standard"
-                className="mb-1 block text-[10px] font-semibold uppercase text-muted"
-              >
-                Standard Shipping (IDR)
-              </label>
-              <input
-                id="rate-standard"
-                type="number"
-                min={0}
-                value={opsForm.standardRate}
-                onChange={(e) => setOpsForm((prev) => ({ ...prev, standardRate: e.target.value }))}
-                className="w-full border border-control bg-surface px-3 py-2 text-xs"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="rate-express"
-                className="mb-1 block text-[10px] font-semibold uppercase text-muted"
-              >
-                Express Shipping (IDR)
-              </label>
-              <input
-                id="rate-express"
-                type="number"
-                min={0}
-                value={opsForm.expressRate}
-                onChange={(e) => setOpsForm((prev) => ({ ...prev, expressRate: e.target.value }))}
-                className="w-full border border-control bg-surface px-3 py-2 text-xs"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="low-threshold"
-                className="mb-1 block text-[10px] font-semibold uppercase text-muted"
-              >
-                Default Low-Stock Threshold
-              </label>
-              <input
-                id="low-threshold"
-                type="number"
-                min={0}
-                value={opsForm.lowThreshold}
-                onChange={(e) => setOpsForm((prev) => ({ ...prev, lowThreshold: e.target.value }))}
-                className="w-full border border-control bg-surface px-3 py-2 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={isSavingOps}
-              className="border border-button bg-button px-5 py-2.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-button-text hover:bg-button-hover disabled:opacity-50"
-            >
-              {isSavingOps ? "SAVING..." : "SAVE OPERATIONAL SETTINGS"}
-            </button>
-          </div>
-        </form>
+        <OperationalSettingsForm
+          initialValues={initialData.operational}
+          isSaving={isSavingOps}
+          onSave={handleSaveOperational}
+        />
 
         <BrandStoryEditorForm
           headline={storyForm.headline}
@@ -198,7 +127,16 @@ export const AdminSettingsView: FC<AdminSettingsViewProps> = ({ initialData }) =
           makers={storyForm.makers}
           setMakers={(makers) => setStoryForm((prev) => ({ ...prev, makers }))}
           isSaving={isSavingStory}
-          onSubmit={handleSaveBrandStory}
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSaveBrandStory();
+          }}
+        />
+
+        <StoryStepEditor
+          initialSteps={initialData.storySteps}
+          isSaving={isSavingSteps}
+          onSave={handleSaveStorySteps}
         />
       </main>
     </div>

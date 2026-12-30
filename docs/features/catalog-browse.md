@@ -37,7 +37,7 @@
 
 ### Out of Scope
 
-- Migrasi data koleksi & story (`collections.mock.ts`, `stories.mock.ts`, `storyService.ts`, `httpClient.ts`, `CinemaStoryPinned.tsx`) — tetap pada kondisi saat ini dan dikerjakan pada task terpisah.
+- Migrasi data koleksi & story (`collections.mock.ts`, `stories.mock.ts`, `storyService.ts`, `httpClient.ts`, `CinemaStoryPinned.tsx`) — tetap pada kondisi saat ini dan dikerjakan pada task terpisah. Status terkini: `stories.mock.ts`, `storyService.ts`, dan `httpClient.ts` sudah dihapus dan story dibaca dari PostgreSQL pada [store-settings-and-story.md](./store-settings-and-story.md); `collections.mock.ts` masih dipakai untuk metadata koleksi.
 - Modifikasi `CartProvider.tsx` atau logika cart.
 - Perubahan `next.config.ts` (`cacheComponents`) atau `admin-product.actions.ts` (`revalidatePath` tetap di lane lain; halaman katalog bersifat dinamis tanpa cache tag terlebih dahulu).
 - Modifikasi kontrak bersama (`src/lib/action-result.ts`, `src/server/lib/errors.ts`, `rate-limit.ts`, `src/server/auth/*`, `prisma/schema.prisma`).

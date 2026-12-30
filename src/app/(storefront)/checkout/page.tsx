@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { CheckoutView } from "@/components/organisms/CheckoutView";
 import { buildPageMetadata } from "@/lib/metadata";
 import { generateBreadcrumbSchema } from "@/lib/jsonLd";
+import { buildShippingMethods } from "@/models/domain/storeSettingsRules";
+import { storeSettingsService } from "@/server/services/store-settings.service";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Checkout — ZCorté Order Dispatch",
@@ -10,7 +14,9 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/checkout",
 });
 
-export default function CheckoutPage() {
+export default async function CheckoutPage() {
+  const shippingSettings = await storeSettingsService.getShippingSettings();
+  const shippingMethods = buildShippingMethods(shippingSettings);
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },
     { name: "Shop", url: "/shop" },
@@ -26,7 +32,7 @@ export default function CheckoutPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <CheckoutView />
+      <CheckoutView shippingMethods={shippingMethods} />
     </main>
   );
 }

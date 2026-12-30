@@ -2,12 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CollectionView } from "@/components/organisms/CollectionView";
 import { mockCollections } from "@/models/data/collections.mock";
-import {
-  mockTactixStorySteps,
-  mockApextiveStorySteps,
-  mockOutdoorStorySteps,
-} from "@/models/data/stories.mock";
 import { productService } from "@/server/services/product.service";
+import { brandStoryService } from "@/server/services/brand-story.service";
 import { buildPageMetadata } from "@/lib/metadata";
 import { generateBreadcrumbSchema } from "@/lib/jsonLd";
 import type { ProductCollection } from "@/models/types/product";
@@ -44,31 +40,21 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   });
 }
 
-function getStoryStepsForSlug(slug: string) {
-  switch (slug) {
-    case "tactix":
-      return mockTactixStorySteps;
-    case "apextive":
-      return mockApextiveStorySteps;
-    case "outdoor":
-      return mockOutdoorStorySteps;
-    default:
-      return [];
-  }
+function isProductCollection(slug: string): slug is ProductCollection {
+  return (VALID_SLUGS as string[]).includes(slug);
 }
 
 export default async function DynamicCollectionPage({ params }: CollectionPageProps) {
   const { slug } = await params;
-  if (!VALID_SLUGS.includes(slug as ProductCollection)) {
+  if (!isProductCollection(slug)) {
     notFound();
   }
 
-  const collection = mockCollections[slug as keyof typeof mockCollections];
-  const storySteps = getStoryStepsForSlug(slug);
-  const { items: products } = await productService.queryCatalogProducts({
-    collection: slug,
-    pageSize: 48,
-  });
+  const collection = mockCollections[slug];
+  const [storySteps, { items: products }] = await Promise.all([
+    brandStoryService.getStoryStepsByScope(slug),
+    productService.queryCatalogProducts({ collection: slug, pageSize: 48 }),
+  ]);
 
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },

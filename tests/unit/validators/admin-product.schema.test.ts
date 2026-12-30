@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isRegisteredProductAsset } from "@/server/lib/product-assets";
+import { isRegisteredProductAsset } from "@/models/data/productAssets";
 import { adminProductInputSchema } from "@/validators/admin-product.schema";
 
 const validProduct = {

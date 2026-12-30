@@ -2,12 +2,9 @@ import "server-only";
 
 import { OrderStatus, Prisma, ProductStatus } from "@prisma/client";
 
-import {
-  calculateTotals,
-  formatOrderNumber,
-  orderPeriod,
-  shippingCostFor,
-} from "@/models/domain/orderRules";
+import { calculateTotals, formatOrderNumber, orderPeriod } from "@/models/domain/orderRules";
+import { shippingCostFor } from "@/models/domain/storeSettingsRules";
+import type { ShippingSettingsDTO } from "@/models/types/store-settings";
 import { requireUser } from "@/server/auth/guards";
 import { withTransaction, type TransactionClient } from "@/server/db/transaction";
 import { AppError } from "@/server/lib/errors";
@@ -20,6 +17,7 @@ import {
 import { inventoryService } from "@/server/services/inventory.service";
 import { orderLifecycleService } from "@/server/services/order-lifecycle.service";
 import { paymentService } from "@/server/services/payment.service";
+import { storeSettingsService } from "@/server/services/store-settings.service";
 import { placeOrderInputSchema, type PlaceOrderInput } from "@/validators/checkout.schema";
 
 const MAX_PENDING_ORDERS = 3;
@@ -127,9 +125,13 @@ function toOrderItems(items: CartItemRecord[]): OrderItemSnapshotInput[] {
   }));
 }
 
-function calculateOrderTotals(input: PlaceOrderInput, cart: CartWithItems) {
+function calculateOrderTotals(
+  input: PlaceOrderInput,
+  cart: CartWithItems,
+  shipping: ShippingSettingsDTO
+) {
   const items = toOrderItems(cart.items);
-  const shippingCost = shippingCostFor(input.shippingId);
+  const shippingCost = shippingCostFor(input.shippingId, shipping);
   return { items, totals: calculateTotals(items, shippingCost) };
 }
 
@@ -228,6 +230,7 @@ async function syncCheckoutCart(
 async function createOrderInTransaction(
   userId: string,
   input: PlaceOrderInput,
+  shipping: ShippingSettingsDTO,
   tx: TransactionClient
 ): Promise<PlaceOrderResult> {
   const existing = await findExistingOrderOrLock(userId, input.idempotencyKey, tx);
@@ -236,7 +239,7 @@ async function createOrderInTransaction(
   if (input.cartItems) await syncCheckoutCart(userId, input.cartItems, tx);
 
   const cart = await getOrderableCart(userId, tx);
-  const { items, totals } = calculateOrderTotals(input, cart);
+  const { items, totals } = calculateOrderTotals(input, cart, shipping);
   const order = await createOrderRecord(userId, input, items, totals, tx);
 
   await reserveOrderItems(userId, order.id, items, order.orderNumber, tx);
@@ -268,7 +271,10 @@ export const orderService = {
     if (existing) return toPlaceOrderResult(existing);
 
     try {
-      return await withTransaction((tx) => createOrderInTransaction(userId, input, tx));
+      return await withTransaction(async (tx) => {
+        const shipping = await storeSettingsService.getShippingSettings(tx);
+        return createOrderInTransaction(userId, input, shipping, tx);
+      });
     } catch (error) {
       if (!isIdempotencyKeyUniqueViolation(error)) throw error;
 

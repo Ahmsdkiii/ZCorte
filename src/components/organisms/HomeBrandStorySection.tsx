@@ -6,32 +6,25 @@ import { Icon } from "@/components/atoms/Icon";
 import type { BrandStoryDataDTO } from "@/models/types/brand-story";
 
 interface HomeBrandStorySectionProps {
-  brandStory?: BrandStoryDataDTO;
+  brandStory: BrandStoryDataDTO;
 }
-
-const DEFAULT_STORY =
-  "Readiness. Movement. Exploration. ZCorté unites quiet forms with transparent small-batch production, durable textiles, and generational Indonesian maker workshops.";
-const DEFAULT_PROCESS =
-  "Developed through iterative pattern studies, reinforced seam construction, and field testing.";
-const DEFAULT_MAKERS =
-  "Crafted in direct partnership with Indonesian textile artisans in West and Central Java.";
 
 export function HomeBrandStorySection({ brandStory }: HomeBrandStorySectionProps) {
   const pillars = [
     {
       num: "01",
       title: "BRAND STORY",
-      description: brandStory?.story || DEFAULT_STORY,
+      description: brandStory.story,
     },
     {
       num: "02",
       title: "SMALL-BATCH PROCESS",
-      description: brandStory?.process || DEFAULT_PROCESS,
+      description: brandStory.process,
     },
     {
       num: "03",
       title: "MATERIALS & LOCAL MAKERS",
-      description: brandStory?.materialsAndMakers || DEFAULT_MAKERS,
+      description: brandStory.materialsAndMakers,
     },
   ] as const;
 
@@ -61,13 +54,8 @@ export function HomeBrandStorySection({ brandStory }: HomeBrandStorySectionProps
             <br />
             <span className="text-muted">FORWARD.</span>
           </h2>
-          <p className="max-w-[510px] text-[clamp(17px,1.5vw,22px)]">
-            {brandStory?.headline ||
-              "Different conditions. Different demands. One connected system."}
-          </p>
-          <p className="mt-6 max-w-[420px] text-[13px] text-muted">
-            {brandStory?.story || DEFAULT_STORY}
-          </p>
+          <p className="max-w-[510px] text-[clamp(17px,1.5vw,22px)]">{brandStory.headline}</p>
+          <p className="mt-6 max-w-[420px] text-[13px] text-muted">{brandStory.story}</p>
 
           <div className="mt-8 flex flex-wrap items-center gap-6">
             <Link
@@ -87,7 +75,7 @@ export function HomeBrandStorySection({ brandStory }: HomeBrandStorySectionProps
         <figure className="flex flex-col">
           <div className="relative h-[440px] w-full overflow-hidden bg-surface-raised md:h-[520px] lg:h-[600px] 3xl:h-[700px]">
             <Image
-              src={brandStory?.heroImage || "/images/apex/premise.jpeg"}
+              src={brandStory.heroImage}
               alt="A person moving from concrete architecture toward open rocky terrain."
               fill
               sizes="(max-width: 767px) 100vw, 48vw"

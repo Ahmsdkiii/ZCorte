@@ -9,7 +9,6 @@ import {
   buildPlaceOrderPayload,
   INITIAL_CHECKOUT_FORM,
   PAYMENT_METHODS,
-  SHIPPING_METHODS,
   validateCheckoutForm,
 } from "@/models/domain/checkoutRules";
 import type {
@@ -17,11 +16,12 @@ import type {
   CheckoutFormErrors,
   PaymentMethodId,
   ShippingMethodId,
+  ShippingMethodOptions,
 } from "@/models/types/checkout";
 
-export { PAYMENT_METHODS, SHIPPING_METHODS };
+export { PAYMENT_METHODS };
 
-export function useCheckoutViewModel() {
+export function useCheckoutViewModel(shippingMethods: ShippingMethodOptions) {
   const router = useRouter();
   const { items, subtotal, totalCount, updateQuantity, removeItem, clearCart } = useCartViewModel();
   const idempotencyKey = useRef<string | null>(null);
@@ -34,7 +34,7 @@ export function useCheckoutViewModel() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedShipping =
-    SHIPPING_METHODS.find((m) => m.id === shippingMethodId) ?? SHIPPING_METHODS[0];
+    shippingMethods.find((m) => m.id === shippingMethodId) ?? shippingMethods[0];
   const selectedPayment =
     PAYMENT_METHODS.find((m) => m.id === paymentMethodId) ?? PAYMENT_METHODS[0];
   const shippingCost = items.length > 0 ? selectedShipping.price : 0;
@@ -113,7 +113,7 @@ export function useCheckoutViewModel() {
     form,
     errors,
     submitError,
-    shippingMethods: SHIPPING_METHODS,
+    shippingMethods,
     paymentMethods: PAYMENT_METHODS,
     shippingMethodId,
     paymentMethodId,
