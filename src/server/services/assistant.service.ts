@@ -1,10 +1,11 @@
 import "server-only";
 
-import { auth } from "@/auth";
+import { buildShippingMethods } from "@/models/domain/storeSettingsRules";
 import type { AssistantChatResponseDTO, AssistantProductCardDTO } from "@/models/types/assistant";
 import type { Product, ProductSize } from "@/models/types/product";
-import { prisma } from "@/server/db/prisma";
+import { assistantRepository } from "@/server/repositories/assistant.repository";
 import { productService } from "@/server/services/product.service";
+import { storeSettingsService } from "@/server/services/store-settings.service";
 
 const DEFAULT_SUGGESTIONS = [
   "Recommend under Rp750k",
@@ -87,10 +88,16 @@ function detectCategory(lower: string): string | undefined {
   return undefined;
 }
 
-async function handleOrderStatusIntent(): Promise<AssistantChatResponseDTO> {
-  const session = await auth();
-  const userId = session?.user?.id;
+async function buildShippingFaq(): Promise<string> {
+  const settings = await storeSettingsService.getShippingSettings();
+  const methods = buildShippingMethods(settings);
+  const shippingSummary = methods
+    .map((method) => `${method.label}: Rp${method.price.toLocaleString("id-ID")} (${method.eta})`)
+    .join("; ");
+  return `Checkout is quick: add items to your Bag, sign in, confirm your delivery address, and choose a shipping method. Current rates from our store settings: ${shippingSummary}. We accept Virtual Account, QRIS, and Card. Unpaid orders can be cancelled anytime from /account.`;
+}
 
+async function handleOrderStatusIntent(userId?: string): Promise<AssistantChatResponseDTO> {
   if (!userId) {
     return {
       reply:
@@ -100,17 +107,7 @@ async function handleOrderStatusIntent(): Promise<AssistantChatResponseDTO> {
     };
   }
 
-  const latestOrder = await prisma.order.findFirst({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      orderNumber: true,
-      status: true,
-      total: true,
-      shippingCourier: true,
-      trackingNumber: true,
-    },
-  });
+  const latestOrder = await assistantRepository.findLatestOrderByUserId(userId);
 
   if (!latestOrder) {
     return {
@@ -133,23 +130,29 @@ async function handleOrderStatusIntent(): Promise<AssistantChatResponseDTO> {
 }
 
 export const assistantService = {
-  async respond(message: string): Promise<AssistantChatResponseDTO> {
+  async respond(message: string, userId?: string): Promise<AssistantChatResponseDTO> {
     const lower = message.toLowerCase();
 
     // 1. Order status & tracking
     if (/(order|pesanan|tracking|resi|status)/.test(lower)) {
-      return handleOrderStatusIntent();
+      return handleOrderStatusIntent(userId);
     }
 
     // 2. Checkout, shipping & sizing FAQ
-    if (
-      /(checkout|cara pesan|bayar|payment|shipping|ongkir|kurir|return|size|ukuran)/.test(lower)
-    ) {
+    if (/(checkout|cara pesan|bayar|payment|shipping|ongkir|kurir)/.test(lower)) {
       return {
-        reply:
-          "Checkout is quick: add items to your Bag, sign in, confirm your delivery address, and choose Standard (Complimentary) or Express (Rp45.000) shipping. We accept Virtual Account, QRIS, and Card. Unpaid orders can be cancelled anytime from /account.",
+        reply: await buildShippingFaq(),
         products: [],
         suggestions: ["Show TACTIX gear", "Recommend under Rp750k", "Check my latest order"],
+      };
+    }
+
+    if (/(return|size|ukuran)/.test(lower)) {
+      return {
+        reply:
+          "For product-specific size availability, ask me to find a product or open its product page. Return details are available from our customer support flow.",
+        products: [],
+        suggestions: ["Show TACTIX gear", "Show OUTDOOR gear", "How does shipping work?"],
       };
     }
 
