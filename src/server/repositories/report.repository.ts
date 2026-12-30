@@ -70,6 +70,20 @@ export const reportRepository = {
       take: 5,
     });
   },
+
+  async listRecentOrders(limit: number, statuses?: OrderStatus[]) {
+    return prisma.order.findMany({
+      where: statuses ? { status: { in: statuses } } : undefined,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: {
+        orderNumber: true,
+        status: true,
+        total: true,
+        items: { select: { quantity: true } },
+      },
+    });
+  },
 };
 
 export function getOrderStatusCount(

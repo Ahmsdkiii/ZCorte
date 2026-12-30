@@ -57,8 +57,9 @@ export const telegramNotificationService = {
     }
   },
 
-  async listNotifications(): Promise<TelegramNotificationDTO[]> {
+  async listNotifications(ownerUserId: string): Promise<TelegramNotificationDTO[]> {
     const rows = await prisma.notificationLog.findMany({
+      where: { recipientKey: `owner:${ownerUserId}` },
       orderBy: { createdAt: "desc" },
       take: 30,
     });

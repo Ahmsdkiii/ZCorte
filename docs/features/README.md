@@ -56,4 +56,4 @@ Gunakan slug resmi pada tabel berikut untuk mencegah duplikasi dokumen antar dev
 | `shopping-assistant`             | AI Shopping Assistant (`ScriptedAssistant` & Panel UI) | FR-030, FR-031                 | Lane C     | `NOT_STARTED` |
 | `smart-outfit-pdp`               | Smart Outfit Recommendation ("Complete the Look")      | FR-033                         | Lane C     | `IN_PROGRESS` |
 | `brand-story`                    | Brand Story & Local Craft (`/about` & Home EKRAF)      | FR-036                         | Lane C     | `IN_PROGRESS` |
-| `telegram-simulator`             | Simulator Telegram R0, Perintah & Notifikasi           | FR-040, FR-041, FR-042, FR-043 | Lane C     | `NOT_STARTED` |
+| `telegram-simulator`             | Simulator Telegram R0, Perintah & Notifikasi           | FR-040, FR-041, FR-042, FR-043 | Lane C     | `DONE`        |

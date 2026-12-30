@@ -11,10 +11,13 @@ import {
   type ReportPeriod,
 } from "@/models/domain/reportRules";
 import type {
+  LowStockReportDTO,
+  RecentOrderReportDTO,
   ReportDashboardDTO,
   ReportSalesSummaryDTO,
   TopProductReportDTO,
 } from "@/models/types/report";
+import { inventoryRepository } from "@/server/repositories/inventory.repository";
 import { reportRepository, getOrderStatusCount } from "@/server/repositories/report.repository";
 
 const PERIOD_LABELS: Record<ReportPeriod, string> = {
@@ -96,6 +99,39 @@ export const reportService = {
     return grouped.map((row) => ({
       name: row.nameSnapshot,
       quantity: row._sum.quantity ?? 0,
+    }));
+  },
+
+  async getLowStock(limit = 15): Promise<LowStockReportDTO[]> {
+    await requireRole(Role.OWNER);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new AppError("VALIDATION_ERROR", "Report limit must be between 1 and 100.");
+    }
+    const rows = await inventoryRepository.listLowVariants({ activeOnly: true, limit });
+    return rows.map((row) => ({
+      productName: row.productName,
+      categoryName: row.categoryName,
+      colorName: row.colorName,
+      size: row.size,
+      stock: row.stock,
+      threshold: row.lowStockThreshold,
+    }));
+  },
+
+  async getRecentOrders(
+    options: { limit?: number; statuses?: OrderStatus[] } = {}
+  ): Promise<RecentOrderReportDTO[]> {
+    await requireRole(Role.OWNER);
+    const limit = options.limit ?? 5;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new AppError("VALIDATION_ERROR", "Report limit must be between 1 and 100.");
+    }
+    const orders = await reportRepository.listRecentOrders(limit, options.statuses);
+    return orders.map((order) => ({
+      orderNumber: order.orderNumber,
+      status: order.status,
+      total: order.total,
+      itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
     }));
   },
 };

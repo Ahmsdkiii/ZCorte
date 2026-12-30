@@ -19,7 +19,7 @@ export async function getTelegramSimulatorDataAction(): Promise<
 > {
   try {
     const owner = await requireRole(Role.OWNER);
-    const notifications = await telegramNotificationService.listNotifications();
+    const notifications = await telegramNotificationService.listNotifications(owner.userId);
     return {
       success: true,
       data: {
