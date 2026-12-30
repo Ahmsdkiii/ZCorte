@@ -54,6 +54,6 @@ Gunakan slug resmi pada tabel berikut untuk mencegah duplikasi dokumen antar dev
 | `store-settings-and-story`       | Store Settings (Tarif, ETA, Ambang Stok) & Story DB    | FR-027a, FR-036                | Lane B + C | `DONE`        |
 | `audit-log`                      | Audit Log Aktivitas Owner & Telegram                   | FR-044                         | Lane B     | `NOT_STARTED` |
 | `shopping-assistant`             | AI Shopping Assistant (`ScriptedAssistant` & Panel UI) | FR-030, FR-031                 | Lane C     | `NOT_STARTED` |
-| `outfit-and-size`                | Smart Outfit ("Complete the Look") & Smart Size        | FR-033, FR-034, FR-035         | Lane C     | `NOT_STARTED` |
+| `smart-outfit-pdp`               | Smart Outfit Recommendation ("Complete the Look")      | FR-033                         | Lane C     | `IN_PROGRESS` |
 | `brand-story`                    | Brand Story & Local Craft (`/about` & Home EKRAF)      | FR-036                         | Lane C     | `IN_PROGRESS` |
 | `telegram-simulator`             | Simulator Telegram R0, Perintah & Notifikasi           | FR-040, FR-041, FR-042, FR-043 | Lane C     | `NOT_STARTED` |

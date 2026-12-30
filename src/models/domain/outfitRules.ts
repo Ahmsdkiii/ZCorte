@@ -1,4 +1,11 @@
-import type { Product, ProductCategory, ProductColorId, ProductSize } from "@/models/types/product";
+import type {
+  Product,
+  ProductCategory,
+  ProductColorFamily,
+  ProductColorId,
+  ProductColorVariant,
+  ProductSize,
+} from "@/models/types/product";
 import { getAvailableSizes, getProductStock } from "@/models/domain/productRules";
 
 export interface OutfitSuggestion {
@@ -9,6 +16,15 @@ export interface OutfitSuggestion {
   reason: string;
   defaultColorId: ProductColorId;
   defaultSize: ProductSize | null;
+}
+
+interface InStockVariant {
+  color: ProductColorVariant;
+  size: ProductSize | null;
+}
+
+interface ColorMatch extends InStockVariant {
+  kind: "name" | "family" | "none";
 }
 
 const COMPLEMENTARY_SLOTS: Record<ProductCategory, readonly ProductCategory[]> = {
@@ -25,67 +41,151 @@ const SLOT_LABELS: Record<ProductCategory, string> = {
   accessories: "MODULAR CARRY",
 };
 
+const COLOR_FAMILY_LABELS: Record<ProductColorFamily, string> = {
+  NEUTRAL: "Neutral",
+  EARTH: "Earth",
+  COOL: "Cool",
+  WARM: "Warm",
+  BOLD: "Bold",
+};
+
+const SCORE = {
+  BASE: 10,
+  SAME_COLLECTION: 40,
+  SAME_COLOR: 30,
+  SAME_COLOR_FAMILY: 15,
+  SHARED_STYLE_TAG: 10,
+  FEATURED: 10,
+} as const;
+
+const MAX_SHARED_STYLE_TAGS = 2;
+
+function findFirstInStockSize(
+  product: Product,
+  color: ProductColorVariant
+): { size: ProductSize | null } | null {
+  if (product.sizes.length === 0) {
+    return getProductStock(product, color.id, null) > 0 ? { size: null } : null;
+  }
+
+  const availableSizes = new Set(getAvailableSizes(product, color.id));
+  for (const size of product.sizes) {
+    if (availableSizes.has(size) && getProductStock(product, color.id, size) > 0) {
+      return { size };
+    }
+  }
+  return null;
+}
+
+function getInStockVariants(product: Product): InStockVariant[] {
+  const variants: InStockVariant[] = [];
+  for (const color of product.colors) {
+    const variant = findFirstInStockSize(product, color);
+    if (variant) variants.push({ color, size: variant.size });
+  }
+  return variants;
+}
+
 export function findFirstInStockVariant(product: Product): {
   colorId: ProductColorId;
   size: ProductSize | null;
 } | null {
-  for (const color of product.colors) {
-    if (product.sizes.length === 0) {
-      if (getProductStock(product, color.id, null) > 0) {
-        return { colorId: color.id, size: null };
-      }
-      continue;
-    }
-
-    const availableSizes = getAvailableSizes(product, color.id);
-    const firstSize = availableSizes[0];
-    if (firstSize) {
-      return { colorId: color.id, size: firstSize };
-    }
-  }
-  return null;
+  const firstVariant = getInStockVariants(product)[0];
+  return firstVariant ? { colorId: firstVariant.color.id, size: firstVariant.size } : null;
 }
 
-function findSharedColorName(baseProduct: Product, candidate: Product): string | null {
-  const baseColorIds = new Set(baseProduct.colors.map((c) => c.id.toLowerCase()));
-  for (const color of candidate.colors) {
-    if (baseColorIds.has(color.id.toLowerCase())) {
-      return color.name;
+function findColorMatch(baseProduct: Product, candidate: Product): ColorMatch | null {
+  const baseVariants = getInStockVariants(baseProduct);
+  const candidateVariants = getInStockVariants(candidate);
+  const exactMatch = candidateVariants.find((candidateVariant) =>
+    baseVariants.some(
+      (baseVariant) =>
+        baseVariant.color.name.toLowerCase() === candidateVariant.color.name.toLowerCase()
+    )
+  );
+  if (exactMatch) return { ...exactMatch, kind: "name" };
+
+  const familyMatch = candidateVariants.find(
+    (candidateVariant) =>
+      candidateVariant.color.family !== undefined &&
+      baseVariants.some((baseVariant) => baseVariant.color.family === candidateVariant.color.family)
+  );
+  if (familyMatch) return { ...familyMatch, kind: "family" };
+
+  const fallback = candidateVariants[0];
+  return fallback ? { ...fallback, kind: "none" } : null;
+}
+
+function getSharedStyleTags(baseProduct: Product, candidate: Product): string[] {
+  const baseTags = new Set((baseProduct.styleTags ?? []).map((tag) => tag.toLowerCase()));
+  const sharedTags = new Map<string, string>();
+  for (const tag of candidate.styleTags ?? []) {
+    const normalizedTag = tag.toLowerCase();
+    if (baseTags.has(normalizedTag) && !sharedTags.has(normalizedTag)) {
+      sharedTags.set(normalizedTag, tag);
     }
   }
-  return null;
+  return [...sharedTags.values()];
 }
 
 function scoreCandidate(
   baseProduct: Product,
-  candidate: Product
+  candidate: Product,
+  colorMatch: ColorMatch
 ): { score: number; reason: string } {
-  let score = 10;
-  const reasons: string[] = [];
+  let score = SCORE.BASE;
+  let reason: string | null = null;
 
   if (candidate.collection === baseProduct.collection) {
-    score += 40;
-    reasons.push(`Same expression · ${candidate.collection.toUpperCase()}`);
+    score += SCORE.SAME_COLLECTION;
+    reason = `Same expression · ${candidate.collection.toUpperCase()}`;
+  }
+  if (colorMatch.kind === "name") {
+    score += SCORE.SAME_COLOR;
+    reason ??= `Matching tone · ${colorMatch.color.name}`;
+  } else if (colorMatch.kind === "family" && colorMatch.color.family) {
+    score += SCORE.SAME_COLOR_FAMILY;
+    reason ??= `Matching family · ${COLOR_FAMILY_LABELS[colorMatch.color.family]}`;
   }
 
-  const sharedColor = findSharedColorName(baseProduct, candidate);
-  if (sharedColor) {
-    score += 30;
-    reasons.push(`Matching tone · ${sharedColor}`);
-  }
+  const sharedTags = getSharedStyleTags(baseProduct, candidate);
+  score += Math.min(sharedTags.length, MAX_SHARED_STYLE_TAGS) * SCORE.SHARED_STYLE_TAG;
+  reason ??= sharedTags[0] ? `Shared style · ${sharedTags[0]}` : null;
 
-  if (candidate.featured) {
-    score += 10;
-  }
-
-  if (reasons.length === 0) {
-    reasons.push(`Complementary · ${SLOT_LABELS[candidate.category]}`);
-  }
-
+  if (candidate.featured) score += SCORE.FEATURED;
   return {
     score,
-    reason: reasons[0] ?? `Complementary · ${candidate.category.toUpperCase()}`,
+    reason: reason ?? `Complementary · ${SLOT_LABELS[candidate.category]}`,
   };
+}
+
+function buildSlotCandidates(
+  baseProduct: Product,
+  catalog: readonly Product[],
+  slot: ProductCategory
+): OutfitSuggestion[] {
+  return catalog
+    .filter((candidate) => candidate.id !== baseProduct.id && candidate.category === slot)
+    .flatMap((candidate) => {
+      const colorMatch = findColorMatch(baseProduct, candidate);
+      if (!colorMatch) return [];
+      const { score, reason } = scoreCandidate(baseProduct, candidate, colorMatch);
+      return [
+        {
+          slot,
+          slotLabel: SLOT_LABELS[slot],
+          product: candidate,
+          score,
+          reason,
+          defaultColorId: colorMatch.color.id,
+          defaultSize: colorMatch.size,
+        },
+      ];
+    })
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.product.slug.localeCompare(b.product.slug);
+    });
 }
 
 export function buildSmartOutfit(
@@ -93,40 +193,11 @@ export function buildSmartOutfit(
   catalog: readonly Product[],
   maxItems = 3
 ): OutfitSuggestion[] {
-  const targetSlots = COMPLEMENTARY_SLOTS[baseProduct.category];
   const suggestions: OutfitSuggestion[] = [];
-
-  for (const slot of targetSlots) {
+  for (const slot of COMPLEMENTARY_SLOTS[baseProduct.category]) {
     if (suggestions.length >= maxItems) break;
-
-    const candidates = catalog
-      .filter((item) => item.id !== baseProduct.id && item.category === slot)
-      .map((item) => {
-        const defaultVariant = findFirstInStockVariant(item);
-        if (!defaultVariant) return null;
-        const { score, reason } = scoreCandidate(baseProduct, item);
-        return {
-          slot,
-          slotLabel: SLOT_LABELS[slot],
-          product: item,
-          score,
-          reason,
-          defaultColorId: defaultVariant.colorId,
-          defaultSize: defaultVariant.size,
-        };
-      })
-      .filter((entry): entry is OutfitSuggestion => entry !== null);
-
-    candidates.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return a.product.slug.localeCompare(b.product.slug);
-    });
-
-    const best = candidates[0];
-    if (best) {
-      suggestions.push(best);
-    }
+    const best = buildSlotCandidates(baseProduct, catalog, slot)[0];
+    if (best) suggestions.push(best);
   }
-
   return suggestions;
 }
