@@ -155,6 +155,10 @@ describe.skipIf(process.env.NODE_ENV === "production")("admin order service inte
       trackingNumber: "AWB-001",
     });
     expect(completed.status).toBe(OrderStatus.COMPLETED);
+    const auditCount = await prisma.auditLog.count({
+      where: { actorUserId: ownerId, action: "ORDER_STATUS_UPDATED", entity: order.orderNumber },
+    });
+    expect(auditCount).toBe(3);
     expect(history).toMatchObject([
       {
         fromStatus: OrderStatus.PAID,

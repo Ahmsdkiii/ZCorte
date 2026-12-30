@@ -180,6 +180,14 @@ describe.skipIf(process.env.NODE_ENV === "production")("report service integrati
     expect(salesReply).toContain("Refund Pending: Rp400");
     expect(dashboardReply).toContain("Verified Sales: Rp3.500");
     expect(dashboardReply).toContain("Average Order Value: Rp1.750");
+    const logs = await prisma.auditLog.findMany({
+      where: { actorUserId: ownerId, action: "TELEGRAM_COMMAND" },
+      orderBy: { createdAt: "desc" },
+      take: 2,
+    });
+    expect(logs).toHaveLength(2);
+    expect(logs.map((log) => log.entity)).toEqual(["/dashboard", "/sales_today"]);
+    expect(logs[0]?.metadata).not.toHaveProperty("rawCommand");
   });
 
   it("rejects non-OWNER access", async () => {
