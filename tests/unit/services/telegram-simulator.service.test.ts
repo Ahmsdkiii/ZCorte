@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/server/auth/guards", () => ({
+  requireRole: vi.fn(async () => ({
+    userId: "owner-1",
+    email: "owner@zcorte.local",
+    name: "Owner",
+    role: "OWNER",
+  })),
+}));
 vi.mock("@/server/services/report.service", () => ({
   reportService: {
     getLowStock: mocks.getLowStock,

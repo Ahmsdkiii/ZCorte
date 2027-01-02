@@ -9,6 +9,9 @@
 *.tsbuildinfo
 next-env.d.ts
 /coverage
+/playwright-report
+/test-results
+/report
 .env
 .env*.local
 .env.development

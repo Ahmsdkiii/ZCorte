@@ -1,6 +1,7 @@
 import "server-only";
 
-import { AuditChannel, OrderStatus } from "@prisma/client";
+import { AuditChannel, OrderStatus, Role } from "@prisma/client";
+import { requireRole } from "@/server/auth/guards";
 import {
   formatHelpMessage,
   formatLowStockMessage,
@@ -39,6 +40,7 @@ async function getSalesReport(
 
 export const telegramSimulatorService = {
   async runCommand(rawCommand: string, actorUserId: string, now = new Date()): Promise<string> {
+    await requireRole(Role.OWNER);
     const { command, arg } = parseTelegramCommand(rawCommand);
     const timestampWib = formatWibTimestamp(now);
     let reply = "";
