@@ -17,11 +17,12 @@ export interface SizeRecommendationInput {
   availableSizes: readonly ProductSize[];
   stockBySize?: Partial<Record<ProductSize, number>>;
   oneSize?: boolean;
+  oneSizeStock?: number;
   sizeChart?: readonly SizeChartBand[];
 }
 
 export interface SizeRecommendationResult {
-  kind: "recommended" | "one_size" | "out_of_range";
+  kind: "recommended" | "one_size" | "out_of_range" | "unavailable";
   recommendedSize: ProductSize | null;
   alternativeSize: ProductSize | null;
   isRecommendedInStock: boolean;
@@ -37,6 +38,9 @@ export const WEIGHT_MAX_KG = 200;
 
 export const SMART_SIZE_DISCLAIMER =
   "This recommendation is an estimate based on ZCorté standard measurements and does not guarantee exact fit.";
+
+export const SMART_SIZE_UNAVAILABLE_MESSAGE =
+  "A size guide is not available for this product yet. Please use the product measurements or contact support.";
 
 export const DEFAULT_SIZE_CHART: readonly SizeChartBand[] = [
   { size: "S", minHeight: 155, maxHeight: 168, minWeight: 48, maxWeight: 62 },
@@ -173,17 +177,21 @@ export function recommendSize(input: SizeRecommendationInput): SizeRecommendatio
     availableSizes,
     stockBySize,
     oneSize = false,
+    oneSizeStock,
     sizeChart = DEFAULT_SIZE_CHART,
   } = input;
 
   if (oneSize || availableSizes.length === 0) {
+    const isInStock = oneSizeStock === undefined || oneSizeStock > 0;
     return {
       kind: "one_size",
       recommendedSize: null,
       alternativeSize: null,
-      isRecommendedInStock: true,
+      isRecommendedInStock: isInStock,
       isAlternativeInStock: false,
-      message: "This piece is designed as One Size with an adaptable silhouette.",
+      message: isInStock
+        ? "This piece is designed as One Size with an adaptable silhouette."
+        : "This One Size piece is currently out of stock.",
       disclaimer: SMART_SIZE_DISCLAIMER,
     };
   }

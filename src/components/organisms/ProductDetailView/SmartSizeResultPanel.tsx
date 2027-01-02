@@ -23,6 +23,12 @@ export function SmartSizeResultPanel({ result, onApplySize }: SmartSizeResultPan
         </p>
       )}
 
+      {result.kind === "unavailable" && (
+        <p className="text-xs font-medium text-amber-800" role="status">
+          {result.message}
+        </p>
+      )}
+
       {result.kind === "one_size" && (
         <div>
           <p className="text-xs font-semibold tracking-[0.08em] text-ink uppercase">
@@ -81,7 +87,7 @@ export function SmartSizeResultPanel({ result, onApplySize }: SmartSizeResultPan
       )}
 
       <p className="mt-3 border-t border-line pt-2.5 text-[10px] leading-relaxed text-muted">
-        {result.disclaimer} Your measurements stay in this browser session and are not saved.
+        {result.disclaimer} Your measurements are not saved.
       </p>
     </div>
   );

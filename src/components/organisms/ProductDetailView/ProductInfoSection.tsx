@@ -189,10 +189,9 @@ export function ProductInfoSection({
       <SmartSizeModal
         isOpen={isSizeGuideOpen}
         onClose={() => setIsSizeGuideOpen(false)}
+        productId={product.id}
         productName={product.name}
-        availableSizes={availableSizes}
-        stockBySize={activeColor.stockBySize}
-        oneSize={oneSize}
+        colorName={activeColor.name}
         onApplySize={onSelectSize}
       />
     </div>

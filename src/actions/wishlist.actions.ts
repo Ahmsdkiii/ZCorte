@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Role } from "@prisma/client";
 import { z } from "zod";
-import { auth } from "@/auth";
 import type { WishlistItemDTO, WishlistToggleResult } from "@/models/types/wishlist";
-import { requireUser } from "@/server/auth/guards";
+import { requireRole } from "@/server/auth/guards";
 import { AppError } from "@/server/lib/errors";
 import {
   listWishlistItems,
@@ -29,21 +29,23 @@ export interface WishlistActionResult<T = undefined> {
 
 export async function getWishlistProductIdsAction(): Promise<WishlistIdsActionResult> {
   try {
-    const session = await auth();
-    const userId = session?.user?.id;
-    if (!userId) {
-      return { authenticated: false, productIds: [] };
-    }
+    const { userId } = await requireRole(Role.CUSTOMER);
     const productIds = await listWishlistProductIds(userId);
     return { authenticated: true, productIds };
-  } catch {
-    return { authenticated: false, productIds: [] };
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "UNAUTHENTICATED" || error.code === "FORBIDDEN")
+    ) {
+      return { authenticated: false, productIds: [] };
+    }
+    throw error;
   }
 }
 
 export async function getWishlistItemsAction(): Promise<WishlistActionResult<WishlistItemDTO[]>> {
   try {
-    const { userId } = await requireUser();
+    const { userId } = await requireRole(Role.CUSTOMER);
     const items = await listWishlistItems(userId);
     return { success: true, data: items };
   } catch (err) {
@@ -55,10 +57,10 @@ export async function getWishlistItemsAction(): Promise<WishlistActionResult<Wis
 }
 
 export async function toggleWishlistAction(
-  rawProductId: string
+  rawProductId: unknown
 ): Promise<WishlistActionResult<WishlistToggleResult>> {
   try {
-    const { userId } = await requireUser();
+    const { userId } = await requireRole(Role.CUSTOMER);
     const parsed = productIdSchema.safeParse(rawProductId);
     if (!parsed.success) {
       return { success: false, error: "Invalid product identifier." };
@@ -79,10 +81,10 @@ export async function toggleWishlistAction(
 }
 
 export async function removeWishlistItemAction(
-  rawProductId: string
+  rawProductId: unknown
 ): Promise<WishlistActionResult> {
   try {
-    const { userId } = await requireUser();
+    const { userId } = await requireRole(Role.CUSTOMER);
     const parsed = productIdSchema.safeParse(rawProductId);
     if (!parsed.success) {
       return { success: false, error: "Invalid product identifier." };
