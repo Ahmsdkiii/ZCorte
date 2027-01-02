@@ -283,16 +283,17 @@ Jalankan pemeriksaan yang sudah aktif sebelum menyatakan selesai:
 
 ```bash
 pnpm check    # menjalankan pnpm lint && pnpm format:check && pnpm typecheck
+pnpm quality  # menjalankan pnpm check && pnpm jscpd && pnpm knip && pnpm test:unit
 pnpm build
 ```
 
 Status tooling saat ini:
 
-| Pemeriksaan                                                                    | Status        | Keterangan                                   |
-| ------------------------------------------------------------------------------ | ------------- | -------------------------------------------- |
-| `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm check`, `pnpm build` | **Aktif**     | Wajib lulus di setiap PR                     |
-| `pnpm test` (Vitest unit + integrasi), `pnpm test:e2e` (Playwright + axe)      | **Target P1** | Aktif setelah harness Foundation P1 dipasang |
-| `pnpm jscpd`, `pnpm knip`, `pnpm db:migrate`, `pnpm db:seed`                   | **Target P1** | Aktif setelah tooling Foundation P1 dipasang |
+| Pemeriksaan                                                                    | Status    | Keterangan                                                      |
+| ------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------- |
+| `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm check`, `pnpm build` | **Aktif** | Wajib lulus di setiap PR                                        |
+| `pnpm test:unit`, `pnpm test:integration`, `pnpm test:e2e`                     | **Aktif** | Vitest unit/integrasi & Playwright E2E/a11y terpasang dan aktif |
+| `pnpm jscpd`, `pnpm knip`, `pnpm quality`, `pnpm db:migrate`, `pnpm db:seed`   | **Aktif** | Quality gate duplikasi (≤ 3%), dead code, dan database aktif CI |
 
 Untuk perubahan berisiko tinggi atau lintas lapisan, jalankan seluruh quality gate yang tersedia. Jika sebuah command belum tersedia atau tidak dapat dijalankan, jelaskan penyebab dan apa yang belum terverifikasi secara jujur.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { OutfitSuggestion } from "@/models/domain/outfitRules";
 import { getAvailableSizes, getProductStock } from "@/models/domain/productRules";
 import type { ProductColorId, ProductSize } from "@/models/types/product";
@@ -12,81 +12,87 @@ export interface OutfitItemSelection {
   size: ProductSize | null;
 }
 
+interface OutfitUiState {
+  selections: Record<string, OutfitItemSelection>;
+  addedIds: Record<string, boolean>;
+  addedAll: boolean;
+}
+
 export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggestion[]) {
   const { addItem, openCart } = useCartViewModel();
 
-  const [selections, setSelections] = useState<Record<string, OutfitItemSelection>>(() => {
-    const initial: Record<string, OutfitItemSelection> = {};
+  const [state, setState] = useState<OutfitUiState>(() => {
+    const selections: Record<string, OutfitItemSelection> = {};
     for (const s of suggestions) {
-      initial[s.product.id] = {
+      selections[s.product.id] = {
         colorId: s.defaultColorId,
         size: s.defaultSize,
       };
     }
-    return initial;
+    return { selections, addedIds: {}, addedAll: false };
   });
 
-  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
-  const [addedAll, setAddedAll] = useState(false);
+  const getSelection = (suggestion: OutfitSuggestion): OutfitItemSelection =>
+    state.selections[suggestion.product.id] ?? {
+      colorId: suggestion.defaultColorId,
+      size: suggestion.defaultSize,
+    };
 
-  const getSelection = useCallback(
-    (suggestion: OutfitSuggestion): OutfitItemSelection => {
-      return (
-        selections[suggestion.product.id] ?? {
-          colorId: suggestion.defaultColorId,
-          size: suggestion.defaultSize,
-        }
-      );
-    },
-    [selections]
-  );
-
-  const selectColor = useCallback((suggestion: OutfitSuggestion, colorId: ProductColorId) => {
+  const selectColor = (suggestion: OutfitSuggestion, colorId: ProductColorId) => {
     const { product } = suggestion;
-    setSelections((prev) => {
-      const current = prev[product.id] ?? {
+    setState((prev) => {
+      const current = prev.selections[product.id] ?? {
         colorId: suggestion.defaultColorId,
         size: suggestion.defaultSize,
       };
       if (product.sizes.length === 0) {
-        return { ...prev, [product.id]: { colorId, size: null } };
+        return {
+          ...prev,
+          selections: { ...prev.selections, [product.id]: { colorId, size: null } },
+        };
       }
       const available = getAvailableSizes(product, colorId);
       const nextSize =
         current.size && available.includes(current.size) ? current.size : (available[0] ?? null);
-      return { ...prev, [product.id]: { colorId, size: nextSize } };
+      return {
+        ...prev,
+        selections: { ...prev.selections, [product.id]: { colorId, size: nextSize } },
+      };
     });
-  }, []);
+  };
 
-  const selectSize = useCallback((productId: string, size: ProductSize) => {
-    setSelections((prev) => {
-      const current = prev[productId];
+  const selectSize = (productId: string, size: ProductSize) => {
+    setState((prev) => {
+      const current = prev.selections[productId];
       if (!current) return prev;
-      return { ...prev, [productId]: { ...current, size } };
+      return { ...prev, selections: { ...prev.selections, [productId]: { ...current, size } } };
     });
-  }, []);
+  };
 
-  const handleQuickAdd = useCallback(
-    (suggestion: OutfitSuggestion) => {
-      const { colorId, size } = getSelection(suggestion);
-      if (getProductStock(suggestion.product, colorId, size) <= 0) {
-        notify.warning("Out of Stock", `${suggestion.product.name} is currently out of stock.`);
-        return;
-      }
-      addItem(suggestion.product, size, 1, colorId);
-      notify.success(
-        "Added to Bag",
-        `${suggestion.product.name}${size ? ` (${size})` : ""} added to your bag.`
-      );
-      setAddedIds((prev) => ({ ...prev, [suggestion.product.id]: true }));
-      window.setTimeout(() => {
-        setAddedIds((prev) => ({ ...prev, [suggestion.product.id]: false }));
-      }, 1600);
-    },
-    [addItem, getSelection]
-  );
+  const handleQuickAdd = (suggestion: OutfitSuggestion) => {
+    const { colorId, size } = getSelection(suggestion);
+    if (getProductStock(suggestion.product, colorId, size) <= 0) {
+      notify.warning("Out of Stock", `${suggestion.product.name} is currently out of stock.`);
+      return;
+    }
+    addItem(suggestion.product, size, 1, colorId);
+    notify.success(
+      "Added to Bag",
+      `${suggestion.product.name}${size ? ` (${size})` : ""} added to your bag.`
+    );
+    setState((prev) => ({
+      ...prev,
+      addedIds: { ...prev.addedIds, [suggestion.product.id]: true },
+    }));
+    window.setTimeout(() => {
+      setState((prev) => ({
+        ...prev,
+        addedIds: { ...prev.addedIds, [suggestion.product.id]: false },
+      }));
+    }, 1600);
+  };
 
-  const handleAddAll = useCallback(() => {
+  const handleAddAll = () => {
     let addedCount = 0;
     for (const suggestion of suggestions) {
       const { colorId, size } = getSelection(suggestion);
@@ -96,17 +102,17 @@ export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggesti
       }
     }
     if (addedCount > 0) {
-      setAddedAll(true);
+      setState((prev) => ({ ...prev, addedAll: true }));
       openCart();
       notify.success(
         "Look Added to Bag",
         `${addedCount} piece${addedCount > 1 ? "s" : ""} added to your bag.`
       );
-      window.setTimeout(() => setAddedAll(false), 1800);
+      window.setTimeout(() => setState((prev) => ({ ...prev, addedAll: false })), 1800);
     } else {
       notify.warning("Out of Stock", "No in-stock pieces available to add.");
     }
-  }, [addItem, getSelection, openCart, suggestions]);
+  };
 
   const totalBundlePrice = useMemo(
     () => suggestions.reduce((sum, s) => sum + s.product.price, 0),
@@ -119,8 +125,8 @@ export function useCompleteTheLookViewModel(suggestions: readonly OutfitSuggesti
     selectSize,
     handleQuickAdd,
     handleAddAll,
-    addedIds,
-    addedAll,
+    addedIds: state.addedIds,
+    addedAll: state.addedAll,
     totalBundlePrice,
   };
 }

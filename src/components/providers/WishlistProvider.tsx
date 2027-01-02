@@ -15,89 +15,95 @@ interface WishlistContextValue {
   removeLocalId: (productId: string) => void;
 }
 
+interface WishlistState {
+  wishlistedIds: Set<string>;
+  pendingProductIds: Set<string>;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+}
+
 const WishlistContext = createContext<WishlistContextValue | null>(null);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [wishlistedIds, setWishlistedIds] = useState<Set<string>>(new Set());
-  const [pendingProductIds, setPendingProductIds] = useState<Set<string>>(new Set());
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [state, setState] = useState<WishlistState>(() => ({
+    wishlistedIds: new Set<string>(),
+    pendingProductIds: new Set<string>(),
+    isAuthenticated: false,
+    isLoading: true,
+  }));
 
   useEffect(() => {
     let active = true;
     getWishlistProductIdsAction()
       .then((res) => {
         if (!active) return;
-        setIsAuthenticated(res.authenticated);
-        setWishlistedIds(new Set(res.productIds));
+        setState((prev) => ({
+          ...prev,
+          isAuthenticated: res.authenticated,
+          wishlistedIds: new Set(res.productIds),
+        }));
       })
       .catch(() => {
         if (active) notify.error("Wishlist Error", "Could not load your wishlist.");
       })
       .finally(() => {
-        if (active) setIsLoading(false);
+        if (active) setState((prev) => ({ ...prev, isLoading: false }));
       });
     return () => {
       active = false;
     };
   }, [pathname]);
 
-  const isWishlisted = useCallback(
-    (productId: string) => wishlistedIds.has(productId),
-    [wishlistedIds]
-  );
+  const isWishlisted = (productId: string) => state.wishlistedIds.has(productId);
 
-  const removeLocalId = useCallback((productId: string) => {
-    setWishlistedIds((prev) => {
-      if (!prev.has(productId)) return prev;
-      const next = new Set(prev);
+  const removeLocalId = (productId: string) => {
+    setState((prev) => {
+      if (!prev.wishlistedIds.has(productId)) return prev;
+      const next = new Set(prev.wishlistedIds);
       next.delete(productId);
-      return next;
+      return { ...prev, wishlistedIds: next };
     });
-  }, []);
+  };
 
   const toggleWishlist = useCallback(
     async (productId: string) => {
-      if (!isAuthenticated && !isLoading) {
+      if (!state.isAuthenticated && !state.isLoading) {
         notify.info("Sign In Required", "Sign in to save pieces to your ZCorté wishlist.");
-        const callbackUrl = encodeURIComponent(pathname || "/shop");
-        router.push(`/login?callbackUrl=${callbackUrl}`);
+        router.push(`/login?callbackUrl=${encodeURIComponent(pathname || "/shop")}`);
         return;
       }
 
-      if (pendingProductIds.has(productId)) return;
+      if (state.pendingProductIds.has(productId)) return;
 
-      const wasWishlisted = wishlistedIds.has(productId);
-      setPendingProductIds((prev) => new Set(prev).add(productId));
-      setWishlistedIds((prev) => {
-        const next = new Set(prev);
-        if (wasWishlisted) next.delete(productId);
-        else next.add(productId);
-        return next;
+      const wasWishlisted = state.wishlistedIds.has(productId);
+      setState((prev) => {
+        const pending = new Set(prev.pendingProductIds).add(productId);
+        const ids = new Set(prev.wishlistedIds);
+        if (wasWishlisted) ids.delete(productId);
+        else ids.add(productId);
+        return { ...prev, pendingProductIds: pending, wishlistedIds: ids };
       });
 
       try {
         const result = await toggleWishlistAction(productId);
         if (result.requiresAuth) {
-          setIsAuthenticated(false);
-          setWishlistedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(productId);
-            return next;
+          setState((prev) => {
+            const ids = new Set(prev.wishlistedIds);
+            ids.delete(productId);
+            return { ...prev, isAuthenticated: false, wishlistedIds: ids };
           });
-          const callbackUrl = encodeURIComponent(pathname || "/shop");
-          router.push(`/login?callbackUrl=${callbackUrl}`);
+          router.push(`/login?callbackUrl=${encodeURIComponent(pathname || "/shop")}`);
           return;
         }
 
         if (!result.success) {
-          setWishlistedIds((prev) => {
-            const next = new Set(prev);
-            if (wasWishlisted) next.add(productId);
-            else next.delete(productId);
-            return next;
+          setState((prev) => {
+            const ids = new Set(prev.wishlistedIds);
+            if (wasWishlisted) ids.add(productId);
+            else ids.delete(productId);
+            return { ...prev, wishlistedIds: ids };
           });
           notify.error("Wishlist Error", result.error ?? "Could not update wishlist.");
         } else {
@@ -107,23 +113,30 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
           );
         }
       } finally {
-        setPendingProductIds((prev) => {
-          const next = new Set(prev);
-          next.delete(productId);
-          return next;
+        setState((prev) => {
+          const pending = new Set(prev.pendingProductIds);
+          pending.delete(productId);
+          return { ...prev, pendingProductIds: pending };
         });
       }
     },
-    [isAuthenticated, isLoading, pathname, pendingProductIds, router, wishlistedIds]
+    [
+      state.isAuthenticated,
+      state.isLoading,
+      state.pendingProductIds,
+      state.wishlistedIds,
+      pathname,
+      router,
+    ]
   );
 
   return (
     <WishlistContext.Provider
       value={{
-        wishlistedIds,
-        isAuthenticated,
-        isLoading,
-        pendingProductIds,
+        wishlistedIds: state.wishlistedIds,
+        isAuthenticated: state.isAuthenticated,
+        isLoading: state.isLoading,
+        pendingProductIds: state.pendingProductIds,
         isWishlisted,
         toggleWishlist,
         removeLocalId,

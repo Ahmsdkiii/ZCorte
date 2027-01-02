@@ -2,12 +2,13 @@
 
 import React, { useEffect, useRef } from "react";
 import Image from "next/image";
-import { Product, ProductColorId, ProductSize } from "@/models/types/product";
-import { SizeSelector } from "@/components/molecules/SizeSelector";
-import { ColorSelector } from "@/components/molecules/ColorSelector";
 import { Icon } from "@/components/atoms/Icon";
-import { getAvailableSizes, getProductColor, StockStatus } from "@/models/domain/productRules";
-import { formatIDR, cn } from "@/lib/utils";
+import { StockStatusBadge } from "@/components/atoms/StockStatusBadge";
+import { ColorSelector } from "@/components/molecules/ColorSelector";
+import { SizeSelector } from "@/components/molecules/SizeSelector";
+import { cn, formatIDR } from "@/lib/utils";
+import { getAvailableSizes, getProductColor, type StockStatus } from "@/models/domain/productRules";
+import type { Product, ProductColorId, ProductSize } from "@/models/types/product";
 
 export interface QuickAddModalProps {
   product: Product | null;
@@ -41,28 +42,21 @@ export function QuickAddModal({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
-    if (isOpen) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else {
-      if (dialog.open) {
-        dialog.close();
-      }
-    }
+    if (isOpen && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    if (e.target === dialogRef.current) {
-      onClose();
-    }
+    if (e.target === dialogRef.current) onClose();
   };
 
   if (!product) return null;
 
   const activeColor = getProductColor(product, selectedColorId);
   const availableSizes = getAvailableSizes(product, selectedColorId);
+  const isDisabled = !selectedSize || currentStock <= 0;
+  const ctaLabel =
+    currentStock <= 0 && selectedSize ? "OUT OF STOCK" : `ADD TO BAG — ${formatIDR(product.price)}`;
 
   return (
     <dialog
@@ -72,7 +66,7 @@ export function QuickAddModal({
       onClick={handleBackdropClick}
       data-collection={product.collection}
       aria-label={`Choose size for ${product.name}`}
-      className="fixed inset-0 z-50 m-auto max-h-[90dvh] w-[min(480px,calc(100%-32px))] overflow-auto border border-line bg-surface-raised p-6 md:p-8 text-ink backdrop:bg-black/65 backdrop:backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 m-auto max-h-[90dvh] w-[min(480px,calc(100%-32px))] overflow-auto border border-line bg-surface-raised p-6 text-ink backdrop:bg-black/65 backdrop:backdrop-blur-[3px] md:p-8"
     >
       <div className="mb-7 flex items-center justify-between gap-5 border-t border-line pt-5">
         <div>
@@ -85,7 +79,7 @@ export function QuickAddModal({
           type="button"
           onClick={onClose}
           aria-label="Close size selector"
-          className="flex min-h-11 min-w-11 items-center justify-center text-muted hover:text-ink cursor-pointer"
+          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-muted hover:text-ink"
         >
           <Icon name="close" size={20} />
         </button>
@@ -105,20 +99,7 @@ export function QuickAddModal({
           <p className="text-base font-semibold">{formatIDR(product.price)}</p>
           <p className="mt-1 text-xs text-muted">Color: {activeColor.name}</p>
           <div className="mt-2">
-            <span
-              className={cn(
-                "px-2 py-0.5 text-[8px] font-semibold tracking-[0.1em] uppercase",
-                stockStatus === "in_stock" && "bg-surface text-ink border border-line",
-                stockStatus === "low_stock" &&
-                  "bg-amber-500/10 text-amber-700 border border-amber-500/30",
-                stockStatus === "out_of_stock" &&
-                  "bg-red-500/10 text-red-700 border border-red-500/30"
-              )}
-            >
-              {stockStatus === "in_stock" && "IN STOCK"}
-              {stockStatus === "low_stock" && `LOW STOCK (${currentStock} LEFT)`}
-              {stockStatus === "out_of_stock" && "OUT OF STOCK"}
-            </span>
+            <StockStatusBadge stockStatus={stockStatus} currentStock={currentStock} compact />
           </div>
         </div>
       </div>
@@ -148,19 +129,17 @@ export function QuickAddModal({
 
       <button
         type="button"
-        disabled={!selectedSize || currentStock <= 0}
+        disabled={isDisabled}
         onClick={onConfirm}
         data-variant-id={selectedVariantId ?? undefined}
         className={cn(
-          "flex min-h-[54px] w-full items-center justify-center px-[22px] py-[18px] text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors cursor-pointer",
-          !selectedSize || currentStock <= 0
-            ? "bg-muted/30 text-muted cursor-not-allowed border border-line"
+          "flex min-h-[54px] w-full cursor-pointer items-center justify-center px-[22px] py-[18px] text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors",
+          isDisabled
+            ? "cursor-not-allowed border border-line bg-muted/30 text-muted"
             : "bg-button text-button-text hover:bg-button-hover"
         )}
       >
-        {currentStock <= 0 && selectedSize
-          ? "OUT OF STOCK"
-          : `ADD TO BAG — ${formatIDR(product.price)}`}
+        {ctaLabel}
       </button>
     </dialog>
   );

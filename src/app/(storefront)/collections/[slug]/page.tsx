@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CollectionView } from "@/components/organisms/CollectionView";
-import { mockCollections } from "@/models/data/collections.mock";
 import { productService } from "@/server/services/product.service";
 import { brandStoryService } from "@/server/services/brand-story.service";
 import { buildPageMetadata } from "@/lib/metadata";
@@ -16,13 +15,19 @@ interface CollectionPageProps {
 
 const VALID_SLUGS: ProductCollection[] = ["tactix", "apextive", "outdoor"];
 
+function isProductCollection(slug: string): slug is ProductCollection {
+  return (VALID_SLUGS as string[]).includes(slug);
+}
+
 export function generateStaticParams() {
   return VALID_SLUGS.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const collection = mockCollections[slug as keyof typeof mockCollections];
+  const collection = isProductCollection(slug)
+    ? await productService.getCollectionBySlug(slug)
+    : null;
 
   if (!collection) {
     return buildPageMetadata({
@@ -40,21 +45,21 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   });
 }
 
-function isProductCollection(slug: string): slug is ProductCollection {
-  return (VALID_SLUGS as string[]).includes(slug);
-}
-
 export default async function DynamicCollectionPage({ params }: CollectionPageProps) {
   const { slug } = await params;
   if (!isProductCollection(slug)) {
     notFound();
   }
 
-  const collection = mockCollections[slug];
-  const [storySteps, { items: products }] = await Promise.all([
+  const [collection, storySteps, { items: products }] = await Promise.all([
+    productService.getCollectionBySlug(slug),
     brandStoryService.getStoryStepsByScope(slug),
     productService.queryCatalogProducts({ collection: slug, pageSize: 48 }),
   ]);
+
+  if (!collection) {
+    notFound();
+  }
 
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },

@@ -32,4 +32,23 @@ export interface CheckoutFormData {
   notes: string;
 }
 
+export interface SavedCheckoutAddress {
+  id: string;
+  recipientName: string;
+  phone: string;
+  street: string;
+  apartment: string | null;
+  city: string;
+  province: string;
+  postalCode: string;
+  isDefault: boolean;
+}
+
+export interface CheckoutPrefillDTO {
+  email: string;
+  name: string;
+  phone: string;
+  addresses: SavedCheckoutAddress[];
+}
+
 export type CheckoutFormErrors = Partial<Record<keyof CheckoutFormData, string>>;

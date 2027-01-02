@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import { useCart } from "@/components/providers/CartProvider";
 import { notify } from "@/lib/notify";
@@ -15,143 +15,144 @@ import {
   StockStatus,
 } from "@/models/domain/productRules";
 
-export function useProductDetailViewModel(product: Product) {
-  const [selectedColorId, setSelectedColorId] = useState<ProductColorId>(
-    product.colors[0]?.id ?? "graphite"
-  );
-  const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
-  const [quantity, setQuantity] = useState<number>(1);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { addItem } = useCart();
+interface ProductDetailState {
+  selectedColorId: ProductColorId;
+  selectedSize: ProductSize | null;
+  quantity: number;
+  activeImageIndex: number;
+  isFullscreen: boolean;
+  errorMessage: string | null;
+}
 
-  const activeColor = getProductColor(product, selectedColorId);
-  const availableSizes = getAvailableSizes(product, selectedColorId);
-  const galleryImages = getGalleryImages(product, selectedColorId);
+export function useProductDetailViewModel(product: Product) {
+  const [state, setState] = useState<ProductDetailState>(() => ({
+    selectedColorId: product.colors[0]?.id ?? "graphite",
+    selectedSize: null,
+    quantity: 1,
+    activeImageIndex: 0,
+    isFullscreen: false,
+    errorMessage: null,
+  }));
+  const { addItem } = useCart();
+  const sizeSectionRef = useRef<HTMLDivElement>(null);
+
+  const activeColor = getProductColor(product, state.selectedColorId);
+  const availableSizes = getAvailableSizes(product, state.selectedColorId);
+  const galleryImages = getGalleryImages(product, state.selectedColorId);
   const oneSize = isOneSize(product);
 
-  const currentStock = useMemo(
-    () => getProductStock(product, selectedColorId, oneSize ? null : selectedSize),
-    [product, selectedColorId, oneSize, selectedSize]
-  );
-
-  const selectedVariantId = useMemo(
-    () => getSelectedVariantId(product, selectedColorId, oneSize ? null : selectedSize),
-    [product, selectedColorId, oneSize, selectedSize]
-  );
-
-  const stockStatus: StockStatus = useMemo(() => {
-    if (!oneSize && !selectedSize) {
-      // If size is not selected yet, check if any size has stock
-      const totalAvailableStock = availableSizes.reduce(
-        (sum, s) => sum + getProductStock(product, selectedColorId, s),
+  const { currentStock, selectedVariantId, stockStatus } = useMemo(() => {
+    const sizeArg = oneSize ? null : state.selectedSize;
+    const stock = getProductStock(product, state.selectedColorId, sizeArg);
+    const variantId = getSelectedVariantId(product, state.selectedColorId, sizeArg);
+    let status: StockStatus;
+    if (!oneSize && !state.selectedSize) {
+      const totalAvailable = availableSizes.reduce(
+        (sum, s) => sum + getProductStock(product, state.selectedColorId, s),
         0
       );
-      return totalAvailableStock > 0 ? "in_stock" : "out_of_stock";
+      status = totalAvailable > 0 ? "in_stock" : "out_of_stock";
+    } else {
+      status = getStockStatus(stock);
     }
-    return getStockStatus(currentStock);
-  }, [oneSize, selectedSize, availableSizes, product, selectedColorId, currentStock]);
+    return { currentStock: stock, selectedVariantId: variantId, stockStatus: status };
+  }, [product, state.selectedColorId, state.selectedSize, oneSize, availableSizes]);
 
   const isAddToCartDisabled =
-    (!oneSize && selectedSize !== null && currentStock <= 0) ||
+    (!oneSize && state.selectedSize !== null && currentStock <= 0) ||
     (oneSize && currentStock <= 0) ||
-    quantity > currentStock;
+    state.quantity > currentStock;
 
   const handleSelectColor = (colorId: ProductColorId) => {
-    setSelectedColorId(colorId);
-    setErrorMessage(null);
     const nextAvailable = getAvailableSizes(product, colorId);
-    if (selectedSize && !nextAvailable.includes(selectedSize)) {
-      setSelectedSize(null);
-    }
-    if (activeImageIndex >= 2) {
-      setActiveImageIndex(0);
-    }
+    setState((prev) => ({
+      ...prev,
+      selectedColorId: colorId,
+      errorMessage: null,
+      selectedSize:
+        prev.selectedSize && !nextAvailable.includes(prev.selectedSize) ? null : prev.selectedSize,
+      activeImageIndex: prev.activeImageIndex >= 2 ? 0 : prev.activeImageIndex,
+    }));
   };
 
   const handleSelectSize = (size: ProductSize) => {
-    setSelectedSize(size);
-    setErrorMessage(null);
-    // Adjust quantity if exceeds new size's stock
-    const sizeStock = getProductStock(product, selectedColorId, size);
-    if (sizeStock > 0 && quantity > sizeStock) {
-      setQuantity(sizeStock);
-    }
+    const sizeStock = getProductStock(product, state.selectedColorId, size);
+    setState((prev) => ({
+      ...prev,
+      selectedSize: size,
+      errorMessage: null,
+      quantity: sizeStock > 0 && prev.quantity > sizeStock ? sizeStock : prev.quantity,
+    }));
   };
 
   const handleChangeQuantity = (newQty: number) => {
     const maxQty = Math.max(1, currentStock > 0 ? currentStock : 10);
     const clamped = Math.min(Math.max(1, newQty), maxQty);
-    setQuantity(clamped);
+    setState((prev) => ({ ...prev, quantity: clamped }));
   };
 
   const handleAddToBag = () => {
-    if (!oneSize && !selectedSize) {
+    if (!oneSize && !state.selectedSize) {
       const msg = "Please select a size before adding to your bag.";
-      setErrorMessage(msg);
+      setState((prev) => ({ ...prev, errorMessage: msg }));
       notify.warning("Select a Size", msg);
-      // Focus size selector element if present
-      const sizeSelectorElem = document.querySelector<HTMLButtonElement>(
-        '[data-testid="size-selector-btn"]'
-      );
-      sizeSelectorElem?.focus();
+      sizeSectionRef.current?.focus();
       return;
     }
-
     if (currentStock <= 0) {
       const msg = "This variant is currently out of stock.";
-      setErrorMessage(msg);
+      setState((prev) => ({ ...prev, errorMessage: msg }));
       notify.error("Out of Stock", msg);
       return;
     }
-
-    if (quantity > currentStock) {
+    if (state.quantity > currentStock) {
       const msg = `Only ${currentStock} item(s) available in this variant.`;
-      setErrorMessage(msg);
+      setState((prev) => ({ ...prev, errorMessage: msg }));
       notify.warning("Limited Stock", msg);
       return;
     }
 
-    addItem(product, oneSize ? null : selectedSize, quantity, selectedColorId);
-    setErrorMessage(null);
+    addItem(product, oneSize ? null : state.selectedSize, state.quantity, state.selectedColorId);
+    setState((prev) => ({ ...prev, errorMessage: null }));
     notify.success(
       "Added to Bag",
-      `${product.name}${selectedSize ? ` (${selectedSize})` : ""} × ${quantity}`
+      `${product.name}${state.selectedSize ? ` (${state.selectedSize})` : ""} × ${state.quantity}`
     );
   };
 
-  const nextImage = () => {
-    setActiveImageIndex((prev) => (prev + 1) % galleryImages.length);
-  };
-
-  const prevImage = () => {
-    setActiveImageIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
-  };
-
   return {
-    selectedColorId,
+    selectedColorId: state.selectedColorId,
     activeColor,
-    selectedSize,
+    selectedSize: state.selectedSize,
     availableSizes,
     oneSize,
-    quantity,
+    quantity: state.quantity,
     setQuantity: handleChangeQuantity,
-    activeImageIndex,
-    isFullscreen,
-    errorMessage,
+    activeImageIndex: state.activeImageIndex,
+    isFullscreen: state.isFullscreen,
+    errorMessage: state.errorMessage,
     galleryImages,
     currentStock,
     selectedVariantId,
     stockStatus,
     isAddToCartDisabled,
+    sizeSectionRef,
     handleSelectColor,
     handleSelectSize,
     handleAddToBag,
-    nextImage,
-    prevImage,
-    setActiveImageIndex,
-    setIsFullscreen,
+    nextImage: () =>
+      setState((prev) => ({
+        ...prev,
+        activeImageIndex: (prev.activeImageIndex + 1) % galleryImages.length,
+      })),
+    prevImage: () =>
+      setState((prev) => ({
+        ...prev,
+        activeImageIndex: (prev.activeImageIndex - 1 + galleryImages.length) % galleryImages.length,
+      })),
+    setActiveImageIndex: (activeImageIndex: number) =>
+      setState((prev) => ({ ...prev, activeImageIndex })),
+    setIsFullscreen: (isFullscreen: boolean) => setState((prev) => ({ ...prev, isFullscreen })),
   };
 }
 

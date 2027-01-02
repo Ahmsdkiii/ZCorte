@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   simulatorRunCommandAction,
@@ -29,40 +29,49 @@ function createMsgId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+interface SimulatorState {
+  commandInput: string;
+  messages: TelegramMessageDTO[];
+  notificationFilter: NotificationFilter;
+  statusMessage: string | null;
+  errorMessage: string | null;
+}
+
 export function useTelegramSimulatorViewModel(notifications: TelegramNotificationDTO[]) {
   const router = useRouter();
   const [isRunning, startCommandTransition] = useTransition();
   const [isSyncing, startSyncTransition] = useTransition();
-
-  const [commandInput, setCommandInput] = useState("");
-  const [messages, setMessages] = useState<TelegramMessageDTO[]>([
-    {
-      id: "welcome-bot",
-      sender: "bot",
-      text: "ZCORTÉ OWNER BOT (R0 SIMULATOR READY)\nSelect a quick command above or type /help to monitor live PostgreSQL metrics.",
-      createdAt: new Date().toISOString(),
-    },
-  ]);
-
-  const [notificationFilter, setNotificationFilter] = useState<NotificationFilter>("ALL");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const consoleEndRef = useRef<HTMLDivElement>(null);
+
+  const [state, setState] = useState<SimulatorState>(() => ({
+    commandInput: "",
+    messages: [
+      {
+        id: "welcome-bot",
+        sender: "bot",
+        text: "ZCORTÉ OWNER BOT (R0 SIMULATOR READY)\nSelect a quick command above or type /help to monitor live PostgreSQL metrics.",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    notificationFilter: "ALL",
+    statusMessage: null,
+    errorMessage: null,
+  }));
 
   useEffect(() => {
     consoleEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isRunning]);
+  }, [state.messages, isRunning]);
 
-  const executeCommand = useCallback(
-    (raw?: string) => {
-      const text = (raw ?? commandInput).trim();
-      if (!text || isRunning) return;
+  const executeCommand = (raw?: string) => {
+    const text = (raw ?? state.commandInput).trim();
+    if (!text || isRunning) return;
 
-      setErrorMessage(null);
-      setCommandInput("");
-
-      setMessages((prev) => [
-        ...prev,
+    setState((prev) => ({
+      ...prev,
+      errorMessage: null,
+      commandInput: "",
+      messages: [
+        ...prev.messages,
         {
           id: createMsgId(),
           sender: "owner",
@@ -70,76 +79,82 @@ export function useTelegramSimulatorViewModel(notifications: TelegramNotificatio
           text,
           createdAt: new Date().toISOString(),
         },
-      ]);
+      ],
+    }));
 
-      startCommandTransition(async () => {
-        const result = await simulatorRunCommandAction(text);
-        if (result.success && result.data) {
-          setMessages((prev) => [
-            ...prev,
+    startCommandTransition(async () => {
+      const result = await simulatorRunCommandAction(text);
+      if (result.success && result.data) {
+        const replyText = result.data.reply;
+        setState((prev) => ({
+          ...prev,
+          messages: [
+            ...prev.messages,
             {
               id: createMsgId(),
               sender: "bot",
-              text: result.data?.reply ?? "",
+              text: replyText,
               createdAt: new Date().toISOString(),
             },
-          ]);
-        } else {
-          const msg = result.error || "Command execution failed.";
-          setErrorMessage(msg);
-          notify.error("Command Failed", msg);
-        }
-      });
-    },
-    [commandInput, isRunning]
-  );
+          ],
+        }));
+      } else {
+        const msg = result.error || "Command execution failed.";
+        setState((prev) => ({ ...prev, errorMessage: msg }));
+        notify.error("Command Failed", msg);
+      }
+    });
+  };
 
-  const syncAlerts = useCallback(() => {
-    setStatusMessage(null);
-    setErrorMessage(null);
+  const syncAlerts = () => {
+    setState((prev) => ({ ...prev, statusMessage: null, errorMessage: null }));
 
     startSyncTransition(async () => {
       const result = await syncTelegramAlertsAction();
       if (result.success) {
         const msg = result.message || "Live alerts synced.";
-        setStatusMessage(msg);
+        setState((prev) => ({ ...prev, statusMessage: msg }));
         notify.success("Alerts Synced", msg);
         router.refresh();
       } else {
         const msg = result.error || "Failed to sync alerts.";
-        setErrorMessage(msg);
+        setState((prev) => ({ ...prev, errorMessage: msg }));
         notify.error("Sync Failed", msg);
       }
     });
-  }, [router]);
+  };
 
-  const clearConsole = useCallback(() => {
-    setMessages([
-      {
-        id: createMsgId(),
-        sender: "bot",
-        text: "Console cleared. Type /help or click a monitoring command chip.",
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-  }, []);
+  const clearConsole = () => {
+    setState((prev) => ({
+      ...prev,
+      messages: [
+        {
+          id: createMsgId(),
+          sender: "bot",
+          text: "Console cleared. Type /help or click a monitoring command chip.",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    }));
+  };
 
   const filteredNotifications = useMemo(() => {
-    if (notificationFilter === "ALL") return notifications;
-    return notifications.filter((n) => n.type === notificationFilter);
-  }, [notificationFilter, notifications]);
+    if (state.notificationFilter === "ALL") return notifications;
+    return notifications.filter((n) => n.type === state.notificationFilter);
+  }, [state.notificationFilter, notifications]);
 
   return {
-    commandInput,
-    setCommandInput,
-    messages,
+    commandInput: state.commandInput,
+    setCommandInput: (commandInput: string) => setState((prev) => ({ ...prev, commandInput })),
+    messages: state.messages,
     isRunning,
     isSyncing,
-    notificationFilter,
-    setNotificationFilter,
+    notificationFilter: state.notificationFilter,
+    setNotificationFilter: (notificationFilter: NotificationFilter) =>
+      setState((prev) => ({ ...prev, notificationFilter })),
     filteredNotifications,
-    statusMessage,
-    errorMessage,
+    statusMessage: state.statusMessage,
+    errorMessage: state.errorMessage,
     consoleEndRef,
     executeCommand,
     syncAlerts,

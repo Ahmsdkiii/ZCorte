@@ -2,8 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
+import { AuthFormField } from "@/components/molecules/AuthFormField";
 import { useAuthViewModel } from "@/hooks/useAuthViewModel";
-import { cn } from "@/lib/utils";
 
 export function RegisterForm() {
   const {
@@ -18,8 +18,8 @@ export function RegisterForm() {
     handleSubmit,
   } = useAuthViewModel("register");
 
-  const inputBase =
-    "w-full border border-line bg-surface-raised px-4 py-3.5 text-xs text-ink placeholder:text-muted/70 transition-colors focus:border-ink focus:outline-none";
+  const passwordInputType = showPassword ? "text" : "password";
+  const loginQuery = callbackUrl !== "/" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : "";
 
   return (
     <div className="w-full">
@@ -43,117 +43,56 @@ export function RegisterForm() {
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor="reg-name" className="eyebrow mb-2 block text-[8px] text-muted uppercase">
-            FULL NAME *
-          </label>
-          <input
-            id="reg-name"
-            type="text"
-            value={form.name}
-            onChange={(e) => updateField("name", e.target.value)}
-            placeholder="Your full name"
-            className={cn(inputBase, fieldErrors.name && "border-red-600")}
-          />
-          {fieldErrors.name && (
-            <p className="mt-1.5 text-[11px] text-red-600" role="alert">
-              {fieldErrors.name}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="reg-email" className="eyebrow mb-2 block text-[8px] text-muted uppercase">
-            EMAIL ADDRESS *
-          </label>
-          <input
-            id="reg-email"
-            type="email"
-            value={form.email}
-            onChange={(e) => updateField("email", e.target.value)}
-            placeholder="client@domain.com"
-            className={cn(inputBase, fieldErrors.email && "border-red-600")}
-          />
-          {fieldErrors.email && (
-            <p className="mt-1.5 text-[11px] text-red-600" role="alert">
-              {fieldErrors.email}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="reg-phone" className="eyebrow mb-2 block text-[8px] text-muted uppercase">
-            PHONE NUMBER *
-          </label>
-          <input
-            id="reg-phone"
-            type="tel"
-            value={form.phone}
-            onChange={(e) => updateField("phone", e.target.value)}
-            placeholder="+62 812 3456 7890"
-            className={cn(inputBase, fieldErrors.phone && "border-red-600")}
-          />
-          {fieldErrors.phone && (
-            <p className="mt-1.5 text-[11px] text-red-600" role="alert">
-              {fieldErrors.phone}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="reg-password" className="eyebrow text-[8px] text-muted uppercase">
-              PASSWORD (MIN. 10 CHARACTERS) *
-            </label>
-            <button
-              type="button"
-              onClick={toggleShowPassword}
-              className="text-[9px] tracking-[0.06em] text-muted hover:text-ink cursor-pointer"
-            >
-              {showPassword ? "HIDE" : "SHOW"}
-            </button>
-          </div>
-          <input
-            id="reg-password"
-            type={showPassword ? "text" : "password"}
-            value={form.password}
-            onChange={(e) => updateField("password", e.target.value)}
-            placeholder="At least 10 characters"
-            className={cn(inputBase, fieldErrors.password && "border-red-600")}
-          />
-          {fieldErrors.password && (
-            <p className="mt-1.5 text-[11px] text-red-600" role="alert">
-              {fieldErrors.password}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="reg-confirmPassword"
-            className="eyebrow mb-2 block text-[8px] text-muted uppercase"
-          >
-            CONFIRM PASSWORD *
-          </label>
-          <input
-            id="reg-confirmPassword"
-            type={showPassword ? "text" : "password"}
-            value={form.confirmPassword}
-            onChange={(e) => updateField("confirmPassword", e.target.value)}
-            placeholder="Re-enter password"
-            className={cn(inputBase, fieldErrors.confirmPassword && "border-red-600")}
-          />
-          {fieldErrors.confirmPassword && (
-            <p className="mt-1.5 text-[11px] text-red-600" role="alert">
-              {fieldErrors.confirmPassword}
-            </p>
-          )}
-        </div>
+        <AuthFormField
+          id="reg-name"
+          label="FULL NAME *"
+          value={form.name}
+          placeholder="Your full name"
+          error={fieldErrors.name}
+          onChange={(val) => updateField("name", val)}
+        />
+        <AuthFormField
+          id="reg-email"
+          label="EMAIL ADDRESS *"
+          type="email"
+          value={form.email}
+          placeholder="client@domain.com"
+          error={fieldErrors.email}
+          onChange={(val) => updateField("email", val)}
+        />
+        <AuthFormField
+          id="reg-phone"
+          label="PHONE NUMBER *"
+          type="tel"
+          value={form.phone}
+          placeholder="+62 812 3456 7890"
+          error={fieldErrors.phone}
+          onChange={(val) => updateField("phone", val)}
+        />
+        <AuthFormField
+          id="reg-password"
+          label="PASSWORD (MIN. 10 CHARACTERS) *"
+          type={passwordInputType}
+          value={form.password}
+          placeholder="At least 10 characters"
+          error={fieldErrors.password}
+          onChange={(val) => updateField("password", val)}
+          action={{ label: showPassword ? "HIDE" : "SHOW", onClick: toggleShowPassword }}
+        />
+        <AuthFormField
+          id="reg-confirmPassword"
+          label="CONFIRM PASSWORD *"
+          type={passwordInputType}
+          value={form.confirmPassword}
+          placeholder="Re-enter password"
+          error={fieldErrors.confirmPassword}
+          onChange={(val) => updateField("confirmPassword", val)}
+        />
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-6 flex min-h-[52px] w-full cursor-pointer items-center justify-center bg-button px-6 py-4 text-[11px] font-semibold tracking-[0.08em] text-button-text uppercase transition-colors hover:bg-button-hover disabled:opacity-60 disabled:cursor-not-allowed"
+          className="mt-6 flex min-h-[52px] w-full cursor-pointer items-center justify-center bg-button px-6 py-4 text-[11px] font-semibold tracking-[0.08em] text-button-text uppercase transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "REGISTERING ACCOUNT..." : "CREATE ACCOUNT"}
         </button>
@@ -162,8 +101,8 @@ export function RegisterForm() {
       <div className="mt-8 border-t border-line pt-6 text-center text-xs text-muted">
         <span>Already have an account? </span>
         <Link
-          href={`/login${callbackUrl !== "/" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`}
-          className="font-medium text-ink underline underline-offset-4 hover:text-muted transition-colors"
+          href={`/login${loginQuery}`}
+          className="font-medium text-ink underline underline-offset-4 transition-colors hover:text-muted"
         >
           SIGN IN
         </Link>

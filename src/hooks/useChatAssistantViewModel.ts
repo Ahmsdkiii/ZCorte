@@ -11,58 +11,68 @@ export const INITIAL_SUGGESTIONS = [
   "Check my latest order",
 ] as const;
 
+interface ChatState {
+  isOpen: boolean;
+  messages: AssistantMessageDTO[];
+  input: string;
+  isLoading: boolean;
+  error: string | null;
+  isRateLimited: boolean;
+}
+
+const INITIAL_CHAT_STATE: ChatState = {
+  isOpen: false,
+  messages: [],
+  input: "",
+  isLoading: false,
+  error: null,
+  isRateLimited: false,
+};
+
 function createMessageId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function useChatAssistantViewModel() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<AssistantMessageDTO[]>([]);
-  const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isRateLimited, setIsRateLimited] = useState(false);
+  const [state, setState] = useState<ChatState>(INITIAL_CHAT_STATE);
 
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const endOfListRef = useRef<HTMLDivElement>(null);
 
-  const openDrawer = useCallback(() => {
-    setIsOpen(true);
-  }, []);
+  const openDrawer = () => setState((prev) => ({ ...prev, isOpen: true }));
 
-  const closeDrawer = useCallback(() => {
-    setIsOpen(false);
+  const closeDrawer = () => {
+    setState((prev) => ({ ...prev, isOpen: false }));
     window.requestAnimationFrame(() => {
       launcherRef.current?.focus();
     });
-  }, []);
+  };
 
-  // Focus input when opened & support Escape key
   useEffect(() => {
-    if (!isOpen) return;
+    if (!state.isOpen) return;
     window.requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeDrawer();
+        setState((prev) => ({ ...prev, isOpen: false }));
+        window.requestAnimationFrame(() => launcherRef.current?.focus());
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, closeDrawer]);
+  }, [state.isOpen]);
 
-  // Auto-scroll to latest message
   useEffect(() => {
     endOfListRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isLoading]);
+  }, [state.messages, state.isLoading]);
 
   const sendMessage = useCallback(
     async (rawText?: string) => {
-      const text = (rawText ?? input).trim();
-      if (!text || isLoading) return;
+      const text = (rawText ?? state.input).trim();
+      if (!text || state.isLoading) return;
 
       const userMessage: AssistantMessageDTO = {
         id: createMessageId(),
@@ -71,16 +81,19 @@ export function useChatAssistantViewModel() {
         createdAt: new Date().toISOString(),
       };
 
-      const historyPayload = messages.slice(-10).map((m) => ({
+      const historyPayload = state.messages.slice(-10).map((m) => ({
         role: m.role,
         content: m.content.slice(0, 500),
       }));
 
-      setMessages((prev) => [...prev, userMessage]);
-      setInput("");
-      setError(null);
-      setIsRateLimited(false);
-      setIsLoading(true);
+      setState((prev) => ({
+        ...prev,
+        messages: [...prev.messages, userMessage],
+        input: "",
+        error: null,
+        isRateLimited: false,
+        isLoading: true,
+      }));
 
       try {
         const res = await fetch("/api/ai/chat", {
@@ -90,16 +103,13 @@ export function useChatAssistantViewModel() {
         });
 
         if (res.status === 429) {
-          setIsRateLimited(true);
           const msg = "Too many requests. Please wait a moment before sending another message.";
-          setError(msg);
+          setState((prev) => ({ ...prev, isRateLimited: true, error: msg }));
           notify.warning("Rate Limit Reached", msg);
           return;
         }
 
-        if (!res.ok) {
-          throw new Error("Assistant is temporarily unavailable.");
-        }
+        if (!res.ok) throw new Error("Assistant is temporarily unavailable.");
 
         const data = (await res.json()) as AssistantChatResponseDTO;
         const assistantMessage: AssistantMessageDTO = {
@@ -111,46 +121,52 @@ export function useChatAssistantViewModel() {
           createdAt: new Date().toISOString(),
         };
 
-        setMessages((prev) => [...prev, assistantMessage]);
+        setState((prev) => ({ ...prev, messages: [...prev.messages, assistantMessage] }));
       } catch {
         const msg = "Assistant is temporarily unavailable. Try one of the quick suggestions below.";
-        setError(msg);
         notify.error("Assistant Unavailable", msg);
-        setMessages((prev) => [
+        setState((prev) => ({
           ...prev,
-          {
-            id: createMessageId(),
-            role: "assistant",
-            content:
-              "I couldn't reach the catalog service right now. You can browse /shop directly or retry in a moment.",
-            suggestions: [...INITIAL_SUGGESTIONS],
-            createdAt: new Date().toISOString(),
-            isError: true,
-          },
-        ]);
+          error: msg,
+          messages: [
+            ...prev.messages,
+            {
+              id: createMessageId(),
+              role: "assistant",
+              content:
+                "I couldn't reach the catalog service right now. You can browse /shop directly or retry in a moment.",
+              suggestions: [...INITIAL_SUGGESTIONS],
+              createdAt: new Date().toISOString(),
+              isError: true,
+            },
+          ],
+        }));
       } finally {
-        setIsLoading(false);
+        setState((prev) => ({ ...prev, isLoading: false }));
       }
     },
-    [input, isLoading, messages]
+    [state.input, state.isLoading, state.messages]
   );
 
-  const resetConversation = useCallback(() => {
-    setMessages([]);
-    setInput("");
-    setError(null);
-    setIsRateLimited(false);
+  const resetConversation = () => {
+    setState((prev) => ({
+      ...prev,
+      messages: [],
+      input: "",
+      error: null,
+      isRateLimited: false,
+    }));
     inputRef.current?.focus();
-  }, []);
+  };
 
   return {
-    isOpen,
-    messages,
-    input,
-    setInput,
-    isLoading,
-    error,
-    isRateLimited,
+    isOpen: state.isOpen,
+    messages: state.messages,
+    input: state.input,
+    setInput: (input: string) => setState((prev) => ({ ...prev, input })),
+    isLoading: state.isLoading,
+    error: state.error,
+    isRateLimited: state.isRateLimited,
     launcherRef,
     inputRef,
     endOfListRef,

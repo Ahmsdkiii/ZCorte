@@ -32,6 +32,7 @@ export function ProductDetailView({ product }: { product: Product }) {
     selectedVariantId,
     stockStatus,
     isAddToCartDisabled,
+    sizeSectionRef,
     handleSelectColor,
     handleSelectSize,
     handleAddToBag,
@@ -94,6 +95,7 @@ export function ProductDetailView({ product }: { product: Product }) {
             stockStatus={stockStatus}
             isAddToCartDisabled={isAddToCartDisabled}
             errorMessage={errorMessage}
+            sizeSectionRef={sizeSectionRef}
             onSelectColor={handleSelectColor}
             onSelectSize={handleSelectSize}
             onChangeQuantity={setQuantity}

@@ -3,21 +3,24 @@
 import React from "react";
 import Link from "next/link";
 import { useCheckoutViewModel } from "@/hooks/useCheckoutViewModel";
-import type { ShippingMethodOptions } from "@/models/types/checkout";
+import type { CheckoutPrefillDTO, ShippingMethodOptions } from "@/models/types/checkout";
 import { CheckoutFormSection } from "./CheckoutView/CheckoutFormSection";
 import { CheckoutSummarySection } from "./CheckoutView/CheckoutSummarySection";
 
 interface CheckoutViewProps {
   shippingMethods: ShippingMethodOptions;
+  prefill?: CheckoutPrefillDTO;
 }
 
-export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
+export function CheckoutView({ shippingMethods, prefill }: CheckoutViewProps) {
   const {
     items,
     subtotal,
     shippingCost,
     total,
     form,
+    savedAddresses,
+    selectedAddressId,
     errors,
     paymentMethods,
     shippingMethodId,
@@ -25,12 +28,13 @@ export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
     isSubmitting,
     submitError,
     updateField,
+    selectSavedAddress,
     setShippingMethodId,
     setPaymentMethodId,
     updateQuantity,
     removeItem,
     handleSubmitOrder,
-  } = useCheckoutViewModel(shippingMethods);
+  } = useCheckoutViewModel(shippingMethods, prefill);
 
   return (
     <div className="w-full">
@@ -97,12 +101,15 @@ export function CheckoutView({ shippingMethods }: CheckoutViewProps) {
           >
             <CheckoutFormSection
               form={form}
+              savedAddresses={savedAddresses}
+              selectedAddressId={selectedAddressId}
               errors={errors}
               shippingMethods={shippingMethods}
               paymentMethods={paymentMethods}
               shippingMethodId={shippingMethodId}
               paymentMethodId={paymentMethodId}
               onUpdateField={updateField}
+              onSelectSavedAddress={selectSavedAddress}
               onSelectShipping={setShippingMethodId}
               onSelectPayment={setPaymentMethodId}
             />

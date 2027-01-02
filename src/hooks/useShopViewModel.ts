@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { queryProductsAction } from "@/actions/product.actions";
 import { PRICE_RANGE_PRESETS } from "@/models/domain/productRules";
@@ -32,31 +32,43 @@ function pickValidSlug(raw: string | null, validSlugs: Array<{ slug: string }>):
   return validSlugs.some((item) => item.slug === normalized) ? normalized : "all";
 }
 
+function pickValidSize(raw: string | null): ProductSize | "all" {
+  const normalized = raw?.trim() ?? "";
+  return ALL_SIZES.includes(normalized as ProductSize) ? (normalized as ProductSize) : "all";
+}
+
+function pickValidColor(
+  raw: string | null,
+  colors: CatalogFilterOptions["colors"]
+): ProductColorId | "all" {
+  const normalized = raw?.trim().toLowerCase() ?? "";
+  return colors.some((color) => color.id === normalized) ? (normalized as ProductColorId) : "all";
+}
+
+function pickValidSort(raw: string | null): ProductSortOption {
+  const normalized = raw?.trim() ?? "";
+  const validSorts: ProductSortOption[] = ["price-asc", "price-desc", "name-asc"];
+  return validSorts.includes(normalized as ProductSortOption)
+    ? (normalized as ProductSortOption)
+    : "featured";
+}
+
 function parseActiveFilters(
   searchParams: ReturnType<typeof useSearchParams>,
   filterOptions: CatalogFilterOptions
 ) {
-  const sizeParam = searchParams.get("size")?.trim() ?? "";
-  const colorParam = searchParams.get("color")?.trim().toLowerCase() ?? "";
   const priceParam = searchParams.get("price")?.trim() ?? "";
-  const sortParam = searchParams.get("sort")?.trim() ?? "";
   const rawQ = searchParams.get("q")?.trim() ?? "";
 
   return {
     activeCollection: pickValidSlug(searchParams.get("collection"), filterOptions.collections),
     activeCategory: pickValidSlug(searchParams.get("category"), filterOptions.categories),
-    activeSize: ALL_SIZES.includes(sizeParam as ProductSize)
-      ? (sizeParam as ProductSize)
-      : ("all" as const),
-    activeColor: filterOptions.colors.some((c) => c.id === colorParam)
-      ? (colorParam as ProductColorId)
-      : ("all" as const),
+    activeSize: pickValidSize(searchParams.get("size")),
+    activeColor: pickValidColor(searchParams.get("color"), filterOptions.colors),
     activePricePreset: PRICE_RANGE_PRESETS.some((p) => p.id === priceParam) ? priceParam : "all",
     minPrice: parseNonNegInt(searchParams.get("minPrice")),
     maxPrice: parseNonNegInt(searchParams.get("maxPrice")),
-    activeSort: (sortParam === "price-asc" || sortParam === "price-desc" || sortParam === "name-asc"
-      ? sortParam
-      : "featured") as ProductSortOption,
+    activeSort: pickValidSort(searchParams.get("sort")),
     searchQuery: rawQ.length >= 2 ? rawQ : "",
   };
 }
@@ -101,48 +113,59 @@ function useShopPagination(
   initialCatalog: ProductCatalogResult,
   filters: ReturnType<typeof parseActiveFilters>
 ) {
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState<ExtraPaginationState | null>(null);
+  const [pagingState, setPagingState] = useState<{
+    isLoadingMore: boolean;
+    loadMoreError: string | null;
+    pagination: ExtraPaginationState | null;
+  }>({
+    isLoadingMore: false,
+    loadMoreError: null,
+    pagination: null,
+  });
 
-  const activePagination = pagination?.baseKey === baseQueryKey ? pagination : null;
-  const products = useMemo(
-    () => mergeUniqueProducts(initialCatalog.items, activePagination?.extraItems ?? []),
-    [initialCatalog.items, activePagination]
-  );
+  const activePagination =
+    pagingState.pagination?.baseKey === baseQueryKey ? pagingState.pagination : null;
+  const products = mergeUniqueProducts(initialCatalog.items, activePagination?.extraItems ?? []);
   const currentPage = activePagination?.page ?? initialCatalog.page;
   const hasMore = activePagination?.hasMore ?? initialCatalog.hasMore;
 
-  const loadMore = useCallback(async () => {
-    if (isLoadingMore || !hasMore) return;
-    setIsLoadingMore(true);
-    setLoadMoreError(null);
+  const loadMore = async () => {
+    if (pagingState.isLoadingMore || !hasMore) return;
+    setPagingState((prev) => ({ ...prev, isLoadingMore: true, loadMoreError: null }));
     const result = await queryProductsAction(
       buildLoadMorePayload(filters, currentPage + 1, initialCatalog.pageSize)
     );
     if (result.ok) {
-      setPagination((prev) => ({
-        baseKey: baseQueryKey,
-        extraItems: [
-          ...(prev?.baseKey === baseQueryKey ? prev.extraItems : []),
-          ...result.data.items,
-        ],
-        page: result.data.page,
-        hasMore: result.data.hasMore,
+      setPagingState((prev) => ({
+        isLoadingMore: false,
+        loadMoreError: null,
+        pagination: {
+          baseKey: baseQueryKey,
+          extraItems: [
+            ...(prev.pagination?.baseKey === baseQueryKey ? prev.pagination.extraItems : []),
+            ...result.data.items,
+          ],
+          page: result.data.page,
+          hasMore: result.data.hasMore,
+        },
       }));
     } else {
-      setLoadMoreError(result.message);
+      setPagingState((prev) => ({
+        ...prev,
+        isLoadingMore: false,
+        loadMoreError: result.message,
+      }));
     }
-    setIsLoadingMore(false);
-  }, [baseQueryKey, currentPage, filters, hasMore, initialCatalog.pageSize, isLoadingMore]);
+  };
 
   return {
     products,
     currentPage,
     hasMore,
-    isLoadingMore,
-    loadMoreError,
-    setLoadMoreError,
+    isLoadingMore: pagingState.isLoadingMore,
+    loadMoreError: pagingState.loadMoreError,
+    setLoadMoreError: (loadMoreError: string | null) =>
+      setPagingState((prev) => ({ ...prev, loadMoreError })),
     loadMore,
   };
 }
@@ -164,26 +187,23 @@ export function useShopViewModel(
   );
   const paging = useShopPagination(baseQueryKey, initialCatalog, filters);
 
-  const updateUrl = useCallback(
-    (updates: Record<string, string | null | undefined>) => {
-      const params = new URLSearchParams(searchParams.toString());
-      for (const [key, value] of Object.entries(updates)) {
-        if (!value || value === "all" || value === "featured") params.delete(key);
-        else params.set(key, value);
-      }
-      const query = params.toString();
-      paging.setLoadMoreError(null);
-      startTransition(() =>
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-      );
-    },
-    [paging, pathname, router, searchParams]
-  );
+  function updateUrl(updates: Record<string, string | null | undefined>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (!value || value === "all" || value === "featured") params.delete(key);
+      else params.set(key, value);
+    }
+    const query = params.toString();
+    paging.setLoadMoreError(null);
+    startTransition(() =>
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    );
+  }
 
-  const clearAllFilters = useCallback(() => {
+  function clearAllFilters() {
     paging.setLoadMoreError(null);
     startTransition(() => router.replace(pathname, { scroll: false }));
-  }, [paging, pathname, router]);
+  }
 
   const hasActiveFilters =
     filters.activeCollection !== "all" ||
