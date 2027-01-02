@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan strategi pengujian ZCorté sesuai [AGENTS.md §12](../../AGENTS.md) dan [prd/15-quality-security-testing.md §U](../../prd/15-quality-security-testing.md).
 
-> **Status Tooling Saat Ini:** Harness `Vitest` (`pnpm test`) dan `Playwright` (`pnpm test:e2e`) ditambahkan pada fase **Foundation P1**. Saat ini script yang aktif adalah `pnpm check` (`lint` + `format:check` + `typecheck`) dan `pnpm build`. Jangan pernah mengklaim test telah lulus sebelum tool dan skenarionya benar-benar dijalankan.
+> **Status Tooling Saat Ini:** Seluruh tooling utama telah aktif di `package.json`: `pnpm check` (`lint` + `format:check` + `typecheck`), `pnpm jscpd` (duplikasi ≤ 3%), `pnpm knip` (unused code/deps), `pnpm test:unit`, `pnpm test:integration` (PostgreSQL `db-test` port `5433`), `pnpm test:e2e` (Playwright + `@axe-core/playwright`), dan `pnpm quality`. Jangan pernah mengklaim test telah lulus sebelum tool dan skenarionya benar-benar dijalankan.
 
 ## 1. Piramida Pengujian ZCorté
 
@@ -41,15 +41,15 @@ docker compose up -d db-test
 - **Lane B:** Integration test `placeOrder` concurrent race condition, `cancelMyOrder`, `retryPayment`, `expireDueOrders`, `InventoryMovement` invariant, `ReportService` boundary `23:59` vs `00:01 WIB`, otorisasi `/admin/*`.
 - **Lane C:** Set uji AI ≥ 40 prompt (`§S.7`), uji otorisasi & akurasi Simulator Telegram (`§U.8–U.9`), harness E2E end-to-end demo 5 menit, dan suite a11y + 5-viewport Playwright.
 
-## 5. Cara Menjalankan (Target Setelah P1)
+## 5. Cara Menjalankan
 
 ```bash
-# Sebelum P1 (aktif sekarang):
-pnpm check
-pnpm build
-
-# Setelah P1 (akan dikonfigurasi di package.json):
-pnpm test                              # seluruh unit + integration test
-pnpm test tests/unit/orderRules.test   # jalankan satu file test saja
-pnpm test:e2e                          # seluruh skenario Playwright
+pnpm check                 # ESLint, Prettier, dan TypeScript check
+pnpm jscpd                 # Cek duplikasi kode (batas <= 3%)
+pnpm knip                  # Cek unused files, exports, dan dependencies
+pnpm test:unit             # Seluruh unit test (tanpa DB)
+pnpm test:integration      # Seluruh integration test terhadap db-test (port 5433)
+pnpm test:e2e              # Seluruh skenario Playwright & axe-core (5 viewport)
+pnpm quality               # Gabungan check + jscpd + knip + test:unit
+pnpm build                 # Production build Next.js
 ```
