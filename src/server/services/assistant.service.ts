@@ -228,7 +228,9 @@ async function handleCatalogFilterIntent(
   };
 }
 
-async function handleKeywordSearchIntent(trimmed: string): Promise<AssistantChatResponseDTO | null> {
+async function handleKeywordSearchIntent(
+  trimmed: string
+): Promise<AssistantChatResponseDTO | null> {
   if (trimmed.length < 2 || trimmed.length > 60) return null;
   const catalog = await productService.queryCatalogProducts({ q: trimmed, pageSize: 4 });
   if (catalog.items.length === 0) return null;
