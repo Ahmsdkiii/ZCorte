@@ -34,7 +34,7 @@ Jika kode bertentangan dengan PRD, jangan diam-diam mempertahankan perilaku lama
 
 Untuk setiap perubahan kode:
 
-0. Pastikan berada di branch fitur/fix yang sesuai (bukan `main`/`master`) dan periksa `docs/team/ownership.md` sebelum menyentuh modul milik lane lain atau file kontrak bersama.
+0. Pastikan berada di branch fitur/fix yang sesuai (dibuat dari `develop`, bukan `main`/`master` atau `develop` langsung) dan periksa `docs/team/ownership.md` sebelum menyentuh modul milik lane lain atau file kontrak bersama. Jika sedang berada di branch PR milik rekan untuk keperluan review/audit, lakukan pemeriksaan secara _read-only_ dan jangan mengedit langsung di branch rekan kecuali diminta eksplisit; terapkan perbaikan pasca-merge melalui branch `fix/*` di atas `develop`.
 1. Pahami tujuan, acceptance criteria, dan alur pengguna yang terpengaruh.
 2. Untuk fitur baru atau perubahan fitur, buat/perbarui `docs/features/<feature-slug>.md` dari template sebelum implementasi dan jaga tetap sinkron sampai selesai.
 3. Inspeksi file terkait, konfigurasi, dependency, serta PRD relevan sebelum mengubah kode.
@@ -283,16 +283,17 @@ Jalankan pemeriksaan yang sudah aktif sebelum menyatakan selesai:
 
 ```bash
 pnpm check    # menjalankan pnpm lint && pnpm format:check && pnpm typecheck
+pnpm quality  # menjalankan pnpm check && pnpm jscpd && pnpm knip && pnpm test:unit
 pnpm build
 ```
 
 Status tooling saat ini:
 
-| Pemeriksaan                                                                    | Status        | Keterangan                                   |
-| ------------------------------------------------------------------------------ | ------------- | -------------------------------------------- |
-| `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm check`, `pnpm build` | **Aktif**     | Wajib lulus di setiap PR                     |
-| `pnpm test` (Vitest unit + integrasi), `pnpm test:e2e` (Playwright + axe)      | **Target P1** | Aktif setelah harness Foundation P1 dipasang |
-| `pnpm jscpd`, `pnpm knip`, `pnpm db:migrate`, `pnpm db:seed`                   | **Target P1** | Aktif setelah tooling Foundation P1 dipasang |
+| Pemeriksaan                                                                    | Status    | Keterangan                                                      |
+| ------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------- |
+| `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm check`, `pnpm build` | **Aktif** | Wajib lulus di setiap PR                                        |
+| `pnpm test:unit`, `pnpm test:integration`, `pnpm test:e2e`                     | **Aktif** | Vitest unit/integrasi & Playwright E2E/a11y terpasang dan aktif |
+| `pnpm jscpd`, `pnpm knip`, `pnpm quality`, `pnpm db:migrate`, `pnpm db:seed`   | **Aktif** | Quality gate duplikasi (≤ 3%), dead code, dan database aktif CI |
 
 Untuk perubahan berisiko tinggi atau lintas lapisan, jalankan seluruh quality gate yang tersedia. Jika sebuah command belum tersedia atau tidak dapat dijalankan, jelaskan penyebab dan apa yang belum terverifikasi secara jujur.
 
@@ -361,5 +362,25 @@ Project ini dikerjakan oleh **3 developer** secara paralel setelah Foundation P1
 
 1. **Hormati batas lane:** Bekerjalah hanya pada branch fitur dan folder lane Anda; tag pemilik lane terkait jika terpaksa menyentuh modul lain.
 2. **Jangan ubah kontrak bersama di PR fitur:** Perubahan `prisma/schema.prisma`, `ErrorCode`/`ActionResult`, `AuthContext`, `env.ts`, atau design token wajib melalui PR terpisah berlabel `contract` setelah disepakati tim.
-3. **Patuhi protokol Prisma migration:** Satu PR maksimal satu migration baru, wajib rebase terhadap branch utama sebelum menjalankan `prisma migrate dev`, dan dilarang keras mengedit migration yang sudah di-merge.
+3. **Patuhi protokol Prisma migration:** Satu PR maksimal satu migration baru, wajib rebase terhadap `origin/develop` sebelum menjalankan `prisma migrate dev`, dan dilarang keras mengedit migration yang sudah di-merge (termasuk lewat `git stash apply`). Gunakan _forward migration_ baru untuk koreksi skema pasca-merge.
 4. **Gunakan registry slug resmi:** Selalu pakai slug pada `docs/features/README.md` agar tidak tercipta dua dokumen fitur untuk satu kebutuhan yang sama.
+5. **SOP Review Branch Rekan:** Saat me-review branch PR rekan, jangan mengedit atau meng-commit langsung di branch rekan tanpa izin, dan jangan me-merge PR di GitHub sebelum status check CI (`Quality Gate`) hijau. Perbaikan pasca-merge wajib dilakukan di branch `fix/*` yang dibuat dari `develop` terbaru.
+
+## 18. Rubrik Auto-Grader Lomba Clean Code (INFORMIND FEST Vol. II)
+
+Seluruh perubahan kode wajib mematuhi ketentuan resmi **DevTalks by INFORMIND FEST Vol. II** (bobot Audit Mesin 40% = 100 poin, Wawancara Juri 60%):
+
+1. **Code Duplication / DRY (20 poin — bobot tertinggi):** Dilarang menyalin-tempel blok logika/markup berulang; pusatkan regex, konstanta, helper, dan komponen UI bersama (target duplikasi ≤ 3%).
+2. **Cyclomatic Complexity (15 poin):** Pecah fungsi bercabang kompleks menjadi helper kecil (`CC` target ≤ 10–12 per fungsi); utamakan lookup map/table daripada rantai `if/else` panjang.
+3. **Architecture & Coupling (15 poin):** Pertahankan pemisahan ketat MVVM + Service–Repository tanpa circular import dan tanpa pelanggaran `no-restricted-imports`.
+4. **Function Size (10 poin):** Jaga fungsi/komponen tetap proporsional (target praktis ≤ 40–50 baris untuk helper logic, ≤ 250 baris per file).
+5. **Nesting Depth (10 poin):** Pertahankan kedalaman alur kontrol ≤ 3 tingkat menggunakan _early return_ dan guard clause; pecah JSX bersarang dalam menjadi sub-komponen.
+6. **Web Quality — HTML & CSS (10 poin):** Gunakan HTML5 semantik, `next/image` (tanpa raw `<img>`), `<button type="button|submit">`, label aksesibel, dan `cn(...)` untuk penggabungan kelas Tailwind.
+7. **Dead / Unused Code (5 poin):** Nol unused imports, unused exports, `console.log`, dan kode mati.
+8. **Aturan Spesifik React / Next.js (15 poin):**
+   - **Pecah God Component:** Hindari komponen raksasa (> 250 baris); ekstrak sub-komponen berdasarkan tanggung jawab yang jelas.
+   - **Batasi Tumpukan Hooks:** Hindari menumpuk terlalu banyak `useState`/`useEffect` pada satu komponen/hook (target ≤ 8 hook; kelompokkan state terkait atau pecah per domain).
+9. **Integritas & Anti-Diskualifikasi (§7.2 & §10.2):**
+   - **DILARANG KERAS** memakai `eslint-disable` (global maupun per-file), `@ts-ignore`, atau memanipulasi linter/auto-grader.
+   - Repository wajib lolos instalasi & build (`npm install && npm run build` / `pnpm build`), memiliki `.nvmrc` + `engines.node`, `README.md` di root, serta `.gitignore` mengecualikan `node_modules/`, `vendor/`, `dist/`, `.next/`, `.nuxt/`, dan `.env`.
+   - Patuhi **Code Freeze** pada babak final (hanya refactoring kebersihan kode, tanpa fitur baru).

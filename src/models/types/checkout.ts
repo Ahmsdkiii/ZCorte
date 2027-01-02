@@ -1,5 +1,3 @@
-import { CartItem } from "./cart";
-
 export type ShippingMethodId = "standard" | "express";
 
 export type PaymentMethodId = "virtual_account" | "qris" | "card";
@@ -11,6 +9,8 @@ export interface ShippingMethodOption {
   price: number;
   description: string;
 }
+
+export type ShippingMethodOptions = [ShippingMethodOption, ...ShippingMethodOption[]];
 
 export interface PaymentMethodOption {
   id: PaymentMethodId;
@@ -32,16 +32,23 @@ export interface CheckoutFormData {
   notes: string;
 }
 
-export type CheckoutFormErrors = Partial<Record<keyof CheckoutFormData, string>>;
-
-export interface SubmittedOrder {
-  orderNumber: string;
-  createdAt: string;
-  items: CartItem[];
-  subtotal: number;
-  shippingCost: number;
-  total: number;
-  shippingMethod: ShippingMethodOption;
-  paymentMethod: PaymentMethodOption;
-  customer: CheckoutFormData;
+export interface SavedCheckoutAddress {
+  id: string;
+  recipientName: string;
+  phone: string;
+  street: string;
+  apartment: string | null;
+  city: string;
+  province: string;
+  postalCode: string;
+  isDefault: boolean;
 }
+
+export interface CheckoutPrefillDTO {
+  email: string;
+  name: string;
+  phone: string;
+  addresses: SavedCheckoutAddress[];
+}
+
+export type CheckoutFormErrors = Partial<Record<keyof CheckoutFormData, string>>;

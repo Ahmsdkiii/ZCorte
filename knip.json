@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+  "ignore": [
+    "src/actions/{account,cart}.actions.ts",
+    "src/components/molecules/index.ts",
+    "src/models/types/index.ts",
+    "src/models/domain/productRules.ts",
+    "src/auth.ts"
+  ],
+  "ignoreDependencies": [
+    "@eslint/eslintrc",
+    "eslint-config-next",
+    "prettier-plugin-tailwindcss",
+    "tailwindcss",
+    "typescript-eslint"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "types": "off"
+  }
+}

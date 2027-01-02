@@ -1,87 +1,126 @@
 "use client";
 
 import React from "react";
-import { Product, ProductCollection } from "@/models/types/product";
-import { useShopViewModel } from "@/hooks/useShopViewModel";
+import { CatalogFilterOptions, ProductCatalogResult } from "@/models/types/product";
+import { ShopViewModel, useShopViewModel } from "@/hooks/useShopViewModel";
 import { ProductGridClient } from "@/components/organisms/ProductGridClient";
-import { cn } from "@/lib/utils";
+import { ShopFilterSidebar } from "@/components/organisms/ShopFilterSidebar";
+import {
+  ShopControlsBar,
+  ShopMobileFilterDrawer,
+} from "@/components/organisms/ShopBrowserControls";
+import { ShopProductGridSkeleton } from "@/components/organisms/ShopCatalogSkeleton";
 
-const COLLECTIONS: { id: ProductCollection | "all"; label: string }[] = [
-  { id: "all", label: "ALL" },
-  { id: "tactix", label: "TACTIX" },
-  { id: "apextive", label: "APEXTIVE" },
-  { id: "outdoor", label: "OUTDOOR" },
-];
+interface ShopBrowserProps {
+  initialCatalog: ProductCatalogResult;
+  filterOptions: CatalogFilterOptions;
+}
 
-export function ShopBrowser({ initialProducts }: { initialProducts: Product[] }) {
-  const { activeCollection, setActiveCollection, activeSort, setActiveSort, products, totalCount } =
-    useShopViewModel(initialProducts);
-
+function ShopEmptyState({ onClearAll }: { onClearAll: () => void }) {
   return (
-    <div
-      className="w-full"
-      {...(activeCollection !== "all" ? { "data-collection": activeCollection } : {})}
-    >
-      <div className="grid border-y border-line md:grid-cols-[1fr_auto] md:items-stretch">
-        <nav
-          aria-label="Filter by collection"
-          className="flex w-full justify-between gap-2 md:justify-start md:gap-8"
-        >
-          {COLLECTIONS.map((c) => {
-            const isActive = activeCollection === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setActiveCollection(c.id)}
-                aria-pressed={isActive}
-                {...(c.id !== "all" ? { "data-collection": c.id } : {})}
-                className={cn(
-                  "relative min-h-12 py-2 text-[10px] tracking-[0.1em] transition-colors md:min-h-16 md:text-[11px]",
-                  isActive
-                    ? "text-ink after:absolute after:inset-x-0 after:bottom-[-1px] after:h-0.5 after:bg-[var(--accent)]"
-                    : "text-muted hover:text-ink"
-                )}
-              >
-                {c.label}
-              </button>
-            );
-          })}
-        </nav>
+    <div className="flex min-h-[300px] flex-col items-center justify-center border border-dashed border-line p-8 text-center">
+      <p className="text-[14px] font-medium text-ink">NO PRODUCTS FOUND</p>
+      <p className="mt-2 max-w-sm text-[12px] leading-relaxed text-muted">
+        No items match your active filter criteria. Try resetting one or more filters to explore the
+        ZCorté collection.
+      </p>
+      <button
+        type="button"
+        onClick={onClearAll}
+        className="mt-6 cursor-pointer border border-ink bg-ink px-6 py-3 text-[10px] font-bold tracking-[0.14em] text-surface uppercase transition-colors hover:bg-surface hover:text-ink"
+      >
+        CLEAR FILTERS
+      </button>
+    </div>
+  );
+}
 
-        <label className="flex min-h-12 items-center justify-end gap-3 border-t border-line text-[10px] tracking-[0.08em] text-muted md:min-h-16 md:border-t-0 md:border-l md:pl-7">
-          <span>SORT</span>
-          <select
-            value={activeSort}
-            onChange={(e) =>
-              setActiveSort(e.target.value as "featured" | "price-asc" | "price-desc")
-            }
-            aria-label="Sort products"
-            className="min-h-11 border-0 bg-surface px-1 text-xs text-ink cursor-pointer"
-          >
-            <option value="featured">Featured</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="flex items-center justify-between py-5 text-[10px] tracking-[0.1em] text-muted md:py-[25px]">
+function ShopCatalogGridArea({ vm }: { vm: ShopViewModel }) {
+  return (
+    <div className="flex flex-col">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 pb-6 text-[10px] tracking-[0.1em] text-muted"
+        aria-live="polite"
+      >
         <span>
-          SHOWING {totalCount} {totalCount === 1 ? "CONCEPT" : "CONCEPTS"}
+          {vm.searchQuery ? `SEARCH "${vm.searchQuery.toUpperCase()}" · ` : ""}
+          SHOWING {vm.visibleCount} OF {vm.totalCount}{" "}
+          {vm.totalCount === 1 ? "PRODUCT" : "PRODUCTS"}
         </span>
-        {activeCollection !== "all" && (
+        {vm.hasActiveFilters && (
           <button
             type="button"
-            onClick={() => setActiveCollection("all")}
-            className="py-2 text-[10px] tracking-[0.08em] text-ink underline underline-offset-[5px]"
+            onClick={vm.clearAllFilters}
+            className="cursor-pointer py-1 text-[10px] tracking-[0.08em] text-ink underline underline-offset-4 hover:text-muted"
           >
-            CLEAR FILTER
+            CLEAR ALL FILTERS
           </button>
         )}
       </div>
 
-      <ProductGridClient products={products} fourColsOnWide />
+      {vm.isFilterLoading ? (
+        <ShopProductGridSkeleton count={Math.max(3, vm.visibleCount || 6)} />
+      ) : vm.products.length === 0 ? (
+        <ShopEmptyState onClearAll={vm.clearAllFilters} />
+      ) : (
+        <>
+          <ProductGridClient products={vm.products} fourColsOnWide={false} />
+          {vm.loadMoreError && (
+            <p role="alert" className="mt-6 text-center text-xs text-red-700">
+              {vm.loadMoreError}
+            </p>
+          )}
+          {vm.hasMore && (
+            <div className="mt-12 flex justify-center border-t border-line pt-8">
+              <button
+                type="button"
+                disabled={vm.isLoadingMore}
+                onClick={vm.loadMore}
+                className="cursor-pointer border border-line bg-surface px-8 py-3.5 text-[10px] font-bold tracking-[0.14em] text-ink uppercase transition-colors hover:border-ink hover:bg-surface-raised disabled:opacity-60"
+              >
+                {vm.isLoadingMore
+                  ? "LOADING..."
+                  : `LOAD MORE (${vm.totalCount - vm.visibleCount} REMAINING)`}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ShopBrowser({ initialCatalog, filterOptions }: ShopBrowserProps) {
+  const vm = useShopViewModel(initialCatalog, filterOptions);
+
+  return (
+    <div
+      className="w-full"
+      {...(vm.activeCollection !== "all" ? { "data-collection": vm.activeCollection } : {})}
+    >
+      <ShopControlsBar collections={filterOptions.collections} vm={vm} />
+
+      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[220px_1fr] md:gap-12 lg:grid-cols-[250px_1fr]">
+        <div className="hidden md:block">
+          <ShopFilterSidebar
+            filterOptions={filterOptions}
+            activeCategory={vm.activeCategory}
+            onSelectCategory={vm.setActiveCategory}
+            activeSize={vm.activeSize}
+            onSelectSize={vm.setActiveSize}
+            activeColor={vm.activeColor}
+            onSelectColor={vm.setActiveColor}
+            activePricePreset={vm.activePricePreset}
+            onSelectPricePreset={vm.setActivePricePreset}
+            hasActiveFilters={vm.hasActiveFilters}
+            onClearAll={vm.clearAllFilters}
+          />
+        </div>
+
+        <ShopCatalogGridArea vm={vm} />
+      </div>
+
+      <ShopMobileFilterDrawer vm={vm} filterOptions={filterOptions} />
     </div>
   );
 }

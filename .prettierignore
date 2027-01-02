@@ -1,8 +1,12 @@
 .next/
 node_modules/
+playwright-report/
+test-results/
+report/
 desain/
 asset/
 *.tsbuildinfo
 next-env.d.ts
 APEX_Web-direction.pdf
 pnpm-lock.yaml
+.agent/skills/

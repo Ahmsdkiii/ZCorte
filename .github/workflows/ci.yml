@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
       - name: Run ESLint
         run: pnpm lint
 
@@ -44,10 +47,15 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
-      # Target Foundation P1: aktifkan job/langkah di bawah setelah tool terpasang
-      # - name: Check code duplication (JSCPD <= 3%)
-      #   run: pnpm jscpd
-      # - name: Check unused exports/dependencies (knip)
-      #   run: pnpm knip
-      # - name: Run unit & integration tests (Vitest + PostgreSQL)
-      #   run: pnpm test
+      - name: Check code duplication (JSCPD <= 3%)
+        run: pnpm jscpd
+
+      - name: Check unused exports and dependencies (Knip)
+        run: pnpm knip
+
+      - name: Run unit tests (Vitest)
+        run: pnpm test:unit
+
+      # Aktifkan integration & E2E pada job CI ketika PostgreSQL service & Chromium diaktifkan
+      # - name: Run integration tests (Vitest + PostgreSQL)
+      #   run: pnpm test:integration

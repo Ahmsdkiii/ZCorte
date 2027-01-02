@@ -11,33 +11,41 @@ Target saat ini adalah **Release 0 (R0 — Competition MVP)**: core e-commerce b
 ```bash
 git clone https://github.com/Ahmsdkiii/ZCorte.git zcorte
 cd zcorte
+git checkout develop
 corepack enable && pnpm install
 cp .env.example .env
 docker compose up -d db
+pnpm db:migrate && pnpm db:seed
 pnpm dev
 ```
 
 Buka [http://localhost:3000](http://localhost:3000).
 
-> **Status Foundation P1:** Script database (`pnpm db:migrate`, `pnpm db:seed`) dan schema Prisma ditambahkan pada fase **Foundation P1**. Setelah P1 ter-merge ke branch utama, jalankan `pnpm db:migrate && pnpm db:seed` sebelum `pnpm dev`. Detail konfigurasi `.env` dan opsi database cloud lihat [Panduan Setup Lokal](docs/guides/01-local-setup.md).
+> **Otomatisasi Prisma Client:** `pnpm install`, `pnpm typecheck`, dan `pnpm build` sudah otomatis menjalankan `prisma generate`, sehingga Anda tidak akan terkena error `Module '"@prisma/client"' has no exported member 'PrismaClient'`. Detail konfigurasi `.env` dan opsi database cloud lihat [Panduan Setup Lokal](docs/guides/01-local-setup.md).
 
 ## Daftar Script
 
-| Command                       | Fungsi                                                                 | Status            |
-| ----------------------------- | ---------------------------------------------------------------------- | ----------------- |
-| `pnpm dev`                    | Jalankan server development (`next dev --turbopack`)                   | Aktif             |
-| `pnpm build`                  | Build production (`next build`)                                        | Aktif             |
-| `pnpm start`                  | Jalankan hasil build production                                        | Aktif             |
-| `pnpm lint`                   | Pemeriksaan ESLint (`@next/next` + `@typescript-eslint` + batas layer) | Aktif             |
-| `pnpm lint:fix`               | Perbaiki issue ESLint otomatis bila memungkinkan                       | Aktif             |
-| `pnpm format:check`           | Cek konsistensi format Prettier                                        | Aktif             |
-| `pnpm format:write`           | Format seluruh file dengan Prettier                                    | Aktif             |
-| `pnpm typecheck`              | Type-check TypeScript (`tsc --noEmit`)                                 | Aktif             |
-| `pnpm check`                  | Gabungan `lint` + `format:check` + `typecheck`                         | Aktif             |
-| `pnpm db:migrate`             | Jalankan migrasi Prisma dev                                            | Ditambahkan di P1 |
-| `pnpm db:seed`                | Jalankan bootstrap seed idempoten ke DB                                | Ditambahkan di P1 |
-| `pnpm test` / `pnpm test:e2e` | Vitest (unit/integrasi) & Playwright (E2E/a11y)                        | Ditambahkan di P1 |
-| `pnpm jscpd` / `pnpm knip`    | Deteksi duplikasi (<= 3%) & dead code                                  | Ditambahkan di P1 |
+| Command                    | Fungsi                                                                 | Status |
+| -------------------------- | ---------------------------------------------------------------------- | ------ |
+| `pnpm dev`                 | Jalankan server development (`next dev --turbopack`)                   | Aktif  |
+| `pnpm build`               | Generate Prisma Client + build production (`next build`)               | Aktif  |
+| `pnpm start`               | Jalankan hasil build production                                        | Aktif  |
+| `pnpm lint`                | Pemeriksaan ESLint (`@next/next` + `@typescript-eslint` + batas layer) | Aktif  |
+| `pnpm lint:fix`            | Perbaiki issue ESLint otomatis bila memungkinkan                       | Aktif  |
+| `pnpm format:check`        | Cek konsistensi format Prettier                                        | Aktif  |
+| `pnpm format:write`        | Format seluruh file dengan Prettier                                    | Aktif  |
+| `pnpm typecheck`           | Generate Prisma Client + type-check TypeScript (`tsc --noEmit`)        | Aktif  |
+| `pnpm check`               | Gabungan `lint` + `format:check` + `typecheck`                         | Aktif  |
+| `pnpm db:generate`         | Generate Prisma Client dari `prisma/schema.prisma`                     | Aktif  |
+| `pnpm db:migrate`          | Jalankan migrasi Prisma dev ke PostgreSQL                              | Aktif  |
+| `pnpm db:seed`             | Jalankan bootstrap seed idempoten ke PostgreSQL                        | Aktif  |
+| `pnpm db:studio`           | Buka GUI Prisma Studio untuk inspeksi tabel database                   | Aktif  |
+| `pnpm test`                | Vitest (seluruh unit & integration test)                               | Aktif  |
+| `pnpm test:unit`           | Vitest unit & security matrix test                                     | Aktif  |
+| `pnpm test:integration`    | Vitest integration test (PostgreSQL `db-test` port `5433`)             | Aktif  |
+| `pnpm test:e2e`            | Playwright E2E & WCAG 2.2 AA accessibility (`@axe-core/playwright`)    | Aktif  |
+| `pnpm jscpd` / `pnpm knip` | Deteksi duplikasi kode (`<= 3%`) & dead/unused code                    | Aktif  |
+| `pnpm quality`             | Gabungan `check` + `jscpd` + `knip` + `test:unit`                      | Aktif  |
 
 ## Mau Apa? Baca Ini
 
@@ -48,6 +56,7 @@ Buka [http://localhost:3000](http://localhost:3000).
 | Membuat fitur dari FR sampai PR (lengkap dengan contoh kode)        | [docs/guides/02-feature-recipe.md](docs/guides/02-feature-recipe.md)       |
 | Mengubah `schema.prisma`, membuat migration, atau mengatasi konflik | [docs/guides/03-database-workflow.md](docs/guides/03-database-workflow.md) |
 | Menulis dan menjalankan unit, integration, & E2E test               | [docs/guides/04-testing-guide.md](docs/guides/04-testing-guide.md)         |
+| Menguji endpoint `/api/*` dengan Postman / Apidog / Thunder Client  | [docs/api/README.md](docs/api/README.md)                                   |
 | Bekerja bersama AI coding agent secara aman dan konsisten           | [docs/guides/05-ai-agent-guide.md](docs/guides/05-ai-agent-guide.md)       |
 | Pembagian 3 lane paralel, folder owner, & kontrak bersama           | [docs/team/ownership.md](docs/team/ownership.md)                           |
 | Aturan branch, commit, PR, review, & merge tim                      | [CONTRIBUTING.md](CONTRIBUTING.md)                                         |
@@ -57,5 +66,5 @@ Buka [http://localhost:3000](http://localhost:3000).
 
 ## Status Proyek
 
-- **Fase saat ini:** Pra-P1 (dokumentasi, kontrak bersama, dan tooling repo siap; Foundation P1 berikutnya).
+- **Fase saat ini:** Release 0 (R0 — Competition MVP) selesai & terverifikasi penuh (`pnpm quality` + `pnpm build` hijau).
 - **Target rilis aktif:** Release 0 (R0 — Competition MVP) — lihat [prd/07-mvp-prototype-plan.md](prd/07-mvp-prototype-plan.md) dan [docs/team/ownership.md](docs/team/ownership.md).
