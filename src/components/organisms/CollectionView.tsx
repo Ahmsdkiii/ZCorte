@@ -38,8 +38,7 @@ export function CollectionView({ collection, storySteps, products }: CollectionV
             fill
             priority
             sizes="(max-width: 767px) 180vh, 100vw"
-            style={{ objectPosition: "85% center" }}
-            className="object-cover"
+            className="object-cover object-[85%_center]"
           />
         </div>
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(9,10,12,0.5)_0%,rgba(9,10,12,0.34)_45%,rgba(9,10,12,0.88)_100%),linear-gradient(90deg,rgba(9,10,12,0.86)_0%,rgba(9,10,12,0.48)_55%,rgba(9,10,12,0.12)_100%)]" />

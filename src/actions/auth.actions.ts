@@ -1,23 +1,12 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { AuthError } from "next-auth";
 import { Role } from "@prisma/client";
 import { signIn, signOut } from "@/auth";
-import { prisma } from "@/server/db/prisma";
-import { ID_PHONE_REGEX } from "@/lib/validation";
+import { type AuthPortal, parseAuthPortal } from "@/models/domain/authPortalRules";
 import { isAppError } from "@/server/lib/errors";
-import {
-  assertAuthRateLimit,
-  recordAuthFailure,
-  resetAuthRateLimit,
-} from "@/server/lib/rate-limit";
-import {
-  type AuthPortal,
-  getPortalMismatchMessage,
-  isPortalAllowedForRole,
-  parseAuthPortal,
-} from "@/models/domain/authPortalRules";
+import { authService } from "@/server/services/auth.service";
+import { loginInputSchema, registerInputSchema } from "@/validators/auth.schema";
 
 interface AuthActionResult {
   success: boolean;
@@ -31,90 +20,52 @@ interface AuthActionResult {
   };
 }
 
+function mapAppFieldErrors(
+  fieldErrors?: Record<string, string[]>
+): Record<string, string> | undefined {
+  if (!fieldErrors) return undefined;
+  const flat: Record<string, string> = {};
+  for (const [key, messages] of Object.entries(fieldErrors)) {
+    if (messages[0]) flat[key] = messages[0];
+  }
+  return Object.keys(flat).length > 0 ? flat : undefined;
+}
+
 export async function loginAction(formData: {
   email: string;
   password: string;
   portal?: AuthPortal;
 }): Promise<AuthActionResult> {
-  const email = formData.email.trim().toLowerCase();
-  const password = formData.password;
-  const portal = parseAuthPortal(formData.portal) ?? "customer";
-
-  if (!email || !email.includes("@")) {
+  const parsed = loginInputSchema.safeParse(formData);
+  if (!parsed.success) {
+    const fieldErrors = mapAppFieldErrors(parsed.error.flatten().fieldErrors);
     return {
       success: false,
-      message: "Please enter a valid email address.",
-      fieldErrors: { email: "Valid email is required." },
+      message: parsed.error.issues[0]?.message ?? "Please check your login credentials.",
+      fieldErrors,
     };
   }
 
-  if (!password) {
-    return {
-      success: false,
-      message: "Password is required.",
-      fieldErrors: { password: "Password is required." },
-    };
-  }
+  const { email, password } = parsed.data;
+  const portal = parseAuthPortal(parsed.data.portal) ?? "customer";
 
   try {
-    await assertAuthRateLimit("login", email);
-
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true, email: true, name: true, role: true, passwordHash: true },
-    });
-
-    if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
-      await recordAuthFailure("login", email);
-      return {
-        success: false,
-        message: "Invalid email or password.",
-      };
-    }
-
-    if (!isPortalAllowedForRole(portal, user.role)) {
-      return {
-        success: false,
-        message: getPortalMismatchMessage(portal),
-      };
-    }
-
-    await signIn("credentials", {
-      email,
-      password,
-      portal,
-      redirect: false,
-    });
-    await resetAuthRateLimit("login", email);
-
-    return {
-      success: true,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name ?? "ZCorté Member",
-        role: user.role,
-      },
-    };
+    const user = await authService.verifyCredentialsForPortal(email, password, portal);
+    await signIn("credentials", { email, password, portal, redirect: false });
+    await authService.onLoginSucceeded(user, portal);
+    return { success: true, user };
   } catch (error) {
     if (isAppError(error)) {
       return {
         success: false,
         message: error.message,
+        fieldErrors: mapAppFieldErrors(error.fieldErrors),
       };
     }
-
     if (error instanceof AuthError) {
-      return {
-        success: false,
-        message: "Invalid email or password.",
-      };
+      return { success: false, message: "Invalid email or password." };
     }
-
-    return {
-      success: false,
-      message: "Authentication error occurred.",
-    };
+    return { success: false, message: "Authentication error occurred." };
   }
 }
 
@@ -125,37 +76,9 @@ export async function registerAction(formData: {
   password: string;
   confirmPassword?: string;
 }): Promise<AuthActionResult> {
-  const name = formData.name.trim();
-  const email = formData.email.trim().toLowerCase();
-  const phone = formData.phone.trim().replace(/[\s-]/g, "");
-  const password = formData.password;
-
-  const fieldErrors: Record<string, string> = {};
-
-  if (!name) {
-    fieldErrors.name = "Full name is required.";
-  }
-
-  if (!email || !email.includes("@")) {
-    fieldErrors.email = "Valid email is required.";
-  }
-
-  if (!phone) {
-    fieldErrors.phone = "Phone number is required.";
-  } else if (!ID_PHONE_REGEX.test(phone)) {
-    fieldErrors.phone =
-      "Enter a valid Indonesian mobile number (e.g. +628123456789 or 08123456789).";
-  }
-
-  if (!password || password.length < 10) {
-    fieldErrors.password = "Password must be at least 10 characters long.";
-  }
-
-  if (formData.confirmPassword !== undefined && password !== formData.confirmPassword) {
-    fieldErrors.confirmPassword = "Passwords do not match.";
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  const parsed = registerInputSchema.safeParse(formData);
+  if (!parsed.success) {
+    const fieldErrors = mapAppFieldErrors(parsed.error.flatten().fieldErrors);
     return {
       success: false,
       message: "Please correct the highlighted form errors.",
@@ -163,61 +86,26 @@ export async function registerAction(formData: {
     };
   }
 
+  const { name, email, phone, password } = parsed.data;
+
   try {
-    await assertAuthRateLimit("register", email);
-
-    const existing = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existing) {
-      await recordAuthFailure("register", email);
-      return {
-        success: false,
-        message: "An account with this email address already exists.",
-        fieldErrors: { email: "Email is already registered." },
-      };
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    const newUser = await prisma.user.create({
-      data: {
-        name,
-        email,
-        phone,
-        passwordHash,
-        role: Role.CUSTOMER,
-      },
-    });
-
+    const user = await authService.registerCustomer({ name, email, phone, password });
     await signIn("credentials", {
-      email: newUser.email,
+      email: user.email,
       password,
+      portal: "customer",
       redirect: false,
     });
-
-    return {
-      success: true,
-      user: {
-        id: newUser.id,
-        email: newUser.email,
-        name: newUser.name ?? name,
-        role: newUser.role,
-      },
-    };
+    return { success: true, user };
   } catch (error) {
     if (isAppError(error)) {
       return {
         success: false,
         message: error.message,
+        fieldErrors: mapAppFieldErrors(error.fieldErrors),
       };
     }
-
-    return {
-      success: false,
-      message: "Registration error occurred.",
-    };
+    return { success: false, message: "Registration error occurred." };
   }
 }
 

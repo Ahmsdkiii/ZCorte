@@ -1,11 +1,11 @@
 import "server-only";
 
 import { ProductStatus } from "@prisma/client";
-import { z } from "zod";
 
 import { requireUser } from "@/server/auth/guards";
 import { withTransaction, type TransactionClient } from "@/server/db/transaction";
 import { AppError } from "@/server/lib/errors";
+import { parseOrThrow } from "@/server/lib/zod-validation";
 import { cartRepository } from "@/server/repositories/cart.repository";
 import {
   addToCartSchema,
@@ -54,22 +54,6 @@ export interface MergeCartSkippedItemDTO {
 export interface MergeGuestCartResultDTO {
   cart: CartDTO;
   skipped: MergeCartSkippedItemDTO[];
-}
-
-function parseWithSchema<T>(schema: z.ZodType<T>, input: unknown): T {
-  const parsed = schema.safeParse(input);
-  if (parsed.success) return parsed.data;
-  const flattened = parsed.error.flatten().fieldErrors;
-  const fieldErrors: Record<string, string[]> = {};
-  for (const [key, messages] of Object.entries(flattened)) {
-    if (Array.isArray(messages) && messages.length > 0) {
-      fieldErrors[key] = messages;
-    }
-  }
-  const message = parsed.error.issues[0]?.message ?? "Invalid input.";
-  throw new AppError("VALIDATION_ERROR", message, {
-    ...(Object.keys(fieldErrors).length > 0 ? { fieldErrors } : {}),
-  });
 }
 
 function mapCartItemToDto(item: DbCartItemRow): CartItemDTO {
@@ -160,7 +144,7 @@ export const cartService = {
 
   async addItem(input: AddToCartInput): Promise<CartDTO> {
     const { userId } = await requireUser();
-    const { variantId, quantity } = parseWithSchema(addToCartSchema, input);
+    const { variantId, quantity } = parseOrThrow(addToCartSchema, input, "Invalid cart item.");
 
     return withTransaction(async (tx) => {
       const variant = await cartRepository.findVariantForCart(variantId, tx);
@@ -183,7 +167,7 @@ export const cartService = {
 
   async updateItem(input: UpdateCartItemInput): Promise<CartDTO> {
     const { userId } = await requireUser();
-    const { itemId, quantity } = parseWithSchema(updateCartItemSchema, input);
+    const { itemId, quantity } = parseOrThrow(updateCartItemSchema, input, "Invalid cart update.");
 
     return withTransaction(async (tx) => {
       const existing = await cartRepository.findItemById(itemId, tx);
@@ -206,7 +190,7 @@ export const cartService = {
 
   async removeItem(input: RemoveCartItemInput): Promise<CartDTO> {
     const { userId } = await requireUser();
-    const { itemId } = parseWithSchema(removeCartItemSchema, input);
+    const { itemId } = parseOrThrow(removeCartItemSchema, input, "Invalid cart item reference.");
 
     return withTransaction(async (tx) => {
       const existing = await cartRepository.findItemById(itemId, tx);
@@ -223,7 +207,7 @@ export const cartService = {
 
   async mergeGuestCart(input: MergeGuestCartInput): Promise<MergeGuestCartResultDTO> {
     const { userId } = await requireUser();
-    const { items } = parseWithSchema(mergeGuestCartSchema, input);
+    const { items } = parseOrThrow(mergeGuestCartSchema, input, "Invalid guest cart payload.");
 
     return withTransaction(async (tx) => {
       const cart = await cartRepository.getOrCreateCartByUserId(userId, tx);

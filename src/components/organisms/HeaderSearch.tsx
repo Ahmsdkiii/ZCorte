@@ -35,23 +35,37 @@ export function HeaderSearch({
       return;
     }
 
+    const controller = new AbortController();
     setIsLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/products/search?q=${encodeURIComponent(trimmed)}`);
+        const res = await fetch(`/api/products/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
         if (res.ok) {
           const data = (await res.json()) as { results: ProductSearchResultDTO[] };
-          setResults(data.results || []);
-          setIsOpen(true);
+          if (!controller.signal.aborted) {
+            setResults(data.results || []);
+            setIsOpen(true);
+          }
         }
-      } catch {
-        setResults([]);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) {
+          setResults([]);
+        }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   // Click outside listener

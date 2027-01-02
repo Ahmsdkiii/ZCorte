@@ -1,9 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Product, ProductColorId, ProductSize } from "@/models/types/product";
 import { CartItem } from "@/models/types/cart";
-import { buildCartItemId, getProductStock } from "@/models/domain/productRules";
+import {
+  calculateBagSummary,
+  updateBagItemQuantity,
+  upsertBagItem,
+} from "@/models/domain/cartRules";
+import { getProductStock } from "@/models/domain/productRules";
 
 interface CartContextType {
   items: CartItem[];
@@ -24,126 +29,96 @@ interface CartContextType {
   clearCart: () => void;
 }
 
+interface CartStoreState {
+  items: CartItem[];
+  isOpen: boolean;
+  hasLoaded: boolean;
+}
+
 const CartContext = createContext<CartContextType | null>(null);
 
 const STORAGE_KEY = "zcorte_cart_v1";
 const LEGACY_STORAGE_KEY = "apex_cart_session_v2";
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-
-  // Load from localStorage on mount with backward-compatible migration
-  useEffect(() => {
-    try {
-      let saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) {
-        // Fallback to legacy key
-        const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legacy) {
-          saved = legacy;
-          localStorage.setItem(STORAGE_KEY, legacy);
-          localStorage.removeItem(LEGACY_STORAGE_KEY);
-        }
+function loadSavedCartItems(): CartItem[] {
+  try {
+    let saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        saved = legacy;
+        localStorage.setItem(STORAGE_KEY, legacy);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
       }
-
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setItems(parsed);
-        }
-      }
-    } catch {}
-    setHasLoaded(true);
-  }, []);
-
-  // Save to localStorage whenever items change
-  useEffect(() => {
-    if (!hasLoaded) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {}
-  }, [items, hasLoaded]);
-
-  const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = items.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-
-  const openCart = useCallback(() => setIsOpen(true), []);
-  const closeCart = useCallback(() => setIsOpen(false), []);
-  const toggleCart = useCallback(() => setIsOpen((prev) => !prev), []);
-
-  const addItem = useCallback(
-    (
-      product: Product,
-      size: ProductSize | null,
-      quantity = 1,
-      colorId: ProductColorId = product.colors[0]?.id ?? "graphite"
-    ) => {
-      const availableStock = getProductStock(product, colorId, size);
-      if (availableStock <= 0) {
-        return;
-      }
-
-      setItems((prev) => {
-        const itemId = buildCartItemId(product.id, colorId, size);
-        const existing = prev.find((i) => i.id === itemId);
-
-        if (existing) {
-          const desiredQty = existing.quantity + quantity;
-          const clampedQty = Math.min(desiredQty, availableStock, 10);
-          return prev.map((i) => (i.id === itemId ? { ...i, quantity: clampedQty } : i));
-        }
-
-        const clampedQty = Math.min(quantity, availableStock, 10);
-        return [...prev, { id: itemId, product, colorId, size, quantity: clampedQty }];
-      });
-      setIsOpen(true);
-    },
-    []
-  );
-
-  const removeItem = useCallback((itemId: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== itemId));
-  }, []);
-
-  const updateQuantity = useCallback((itemId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.id !== itemId));
-      return;
     }
+    if (!saved) return [];
+    const parsed: unknown = JSON.parse(saved);
+    return Array.isArray(parsed) ? (parsed as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
-    setItems((prev) =>
-      prev.map((i) => {
-        if (i.id !== itemId) return i;
-        const availableStock = getProductStock(i.product, i.colorId, i.size);
-        const clampedQty = Math.min(quantity, availableStock, 10);
-        return { ...i, quantity: clampedQty };
-      })
-    );
+function persistCartItems(items: readonly CartItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota or private-mode restrictions; in-memory bag remains active.
+  }
+}
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<CartStoreState>({
+    items: [],
+    isOpen: false,
+    hasLoaded: false,
+  });
+
+  useEffect(() => {
+    setState((prev) => ({ ...prev, items: loadSavedCartItems(), hasLoaded: true }));
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  useEffect(() => {
+    if (!state.hasLoaded) return;
+    persistCartItems(state.items);
+  }, [state.items, state.hasLoaded]);
 
-  return (
-    <CartContext.Provider
-      value={{
-        items,
-        isOpen,
-        totalCount,
-        subtotal,
-        openCart,
-        closeCart,
-        toggleCart,
-        addItem,
-        removeItem,
-        updateQuantity,
-        clearCart,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
-  );
+  const value = useMemo<CartContextType>(() => {
+    const { totalCount, subtotal } = calculateBagSummary(state.items);
+
+    return {
+      items: state.items,
+      isOpen: state.isOpen,
+      totalCount,
+      subtotal,
+      openCart: () => setState((prev) => ({ ...prev, isOpen: true })),
+      closeCart: () => setState((prev) => ({ ...prev, isOpen: false })),
+      toggleCart: () => setState((prev) => ({ ...prev, isOpen: !prev.isOpen })),
+      addItem: (
+        product,
+        size,
+        quantity = 1,
+        colorId: ProductColorId = product.colors[0]?.id ?? "graphite"
+      ) => {
+        if (getProductStock(product, colorId, size) <= 0) return;
+        setState((prev) => ({
+          ...prev,
+          items: upsertBagItem(prev.items, product, size, quantity, colorId),
+          isOpen: true,
+        }));
+      },
+      removeItem: (itemId) =>
+        setState((prev) => ({ ...prev, items: prev.items.filter((i) => i.id !== itemId) })),
+      updateQuantity: (itemId, quantity) =>
+        setState((prev) => ({
+          ...prev,
+          items: updateBagItemQuantity(prev.items, itemId, quantity),
+        })),
+      clearCart: () => setState((prev) => ({ ...prev, items: [] })),
+    };
+  }, [state.items, state.isOpen]);
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart() {

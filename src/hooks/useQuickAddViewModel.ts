@@ -1,24 +1,51 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Product, ProductColorId, ProductSize } from "@/models/types/product";
+import { useState } from "react";
 import { useCart } from "@/components/providers/CartProvider";
 import { notify } from "@/lib/notify";
 import {
   getAvailableSizes,
   getProductStock,
   getSelectedVariantId,
-  isOneSize,
-  StockStatus,
   getStockStatus,
+  isOneSize,
+  type StockStatus,
 } from "@/models/domain/productRules";
+import type { Product, ProductColorId, ProductSize } from "@/models/types/product";
+
+interface QuickAddState {
+  selectedProduct: Product | null;
+  selectedColorId: ProductColorId;
+  selectedSize: ProductSize | null;
+  isOpen: boolean;
+}
+
+const INITIAL_QUICK_ADD_STATE: QuickAddState = {
+  selectedProduct: null,
+  selectedColorId: "graphite",
+  selectedSize: null,
+  isOpen: false,
+};
+
+function pickPreferredSize(product: Product, colorId: ProductColorId): ProductSize | null {
+  const available = getAvailableSizes(product, colorId);
+  const inStockSize = available.find((size) => getProductStock(product, colorId, size) > 0);
+  return inStockSize ?? available[0] ?? null;
+}
 
 export function useQuickAddViewModel() {
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [selectedColorId, setSelectedColorId] = useState<ProductColorId>("graphite");
-  const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const [state, setState] = useState<QuickAddState>(INITIAL_QUICK_ADD_STATE);
   const { addItem } = useCart();
+
+  const { selectedProduct, selectedColorId, selectedSize, isOpen } = state;
+  const activeSize = selectedProduct && isOneSize(selectedProduct) ? null : selectedSize;
+  const currentStock = selectedProduct
+    ? getProductStock(selectedProduct, selectedColorId, activeSize)
+    : 0;
+  const selectedVariantId = selectedProduct
+    ? getSelectedVariantId(selectedProduct, selectedColorId, activeSize)
+    : null;
+  const stockStatus: StockStatus = getStockStatus(currentStock);
 
   const openQuickAdd = (product: Product, initialColorId?: ProductColorId) => {
     const colorId = initialColorId ?? product.colors[0]?.id ?? "graphite";
@@ -31,77 +58,61 @@ export function useQuickAddViewModel() {
       notify.success("Added to Bag", `${product.name} added to your bag.`);
       return;
     }
-    const available = getAvailableSizes(product, colorId);
-    // Find first size that has stock > 0
-    const inStockSize = available.find((s) => getProductStock(product, colorId, s) > 0);
 
-    setSelectedProduct(product);
-    setSelectedColorId(colorId);
-    setSelectedSize(inStockSize ?? available[0] ?? null);
-    setIsOpen(true);
+    setState({
+      selectedProduct: product,
+      selectedColorId: colorId,
+      selectedSize: pickPreferredSize(product, colorId),
+      isOpen: true,
+    });
   };
 
   const handleSelectColor = (colorId: ProductColorId) => {
-    setSelectedColorId(colorId);
-    if (selectedProduct) {
-      const available = getAvailableSizes(selectedProduct, colorId);
-      const inStockSize = available.find((s) => getProductStock(selectedProduct, colorId, s) > 0);
-      if (selectedSize && !available.includes(selectedSize)) {
-        setSelectedSize(inStockSize ?? available[0] ?? null);
-      }
-    }
+    setState((prev) => {
+      if (!prev.selectedProduct) return { ...prev, selectedColorId: colorId };
+      const available = getAvailableSizes(prev.selectedProduct, colorId);
+      const keepCurrent = prev.selectedSize && available.includes(prev.selectedSize);
+      return {
+        ...prev,
+        selectedColorId: colorId,
+        selectedSize: keepCurrent
+          ? prev.selectedSize
+          : pickPreferredSize(prev.selectedProduct, colorId),
+      };
+    });
   };
 
   const closeQuickAdd = () => {
-    setIsOpen(false);
-    setSelectedProduct(null);
-    setSelectedSize(null);
+    setState((prev) => ({
+      ...prev,
+      isOpen: false,
+      selectedProduct: null,
+      selectedSize: null,
+    }));
   };
-
-  const currentStock = useMemo(() => {
-    if (!selectedProduct) return 0;
-    return getProductStock(
-      selectedProduct,
-      selectedColorId,
-      isOneSize(selectedProduct) ? null : selectedSize
-    );
-  }, [selectedProduct, selectedColorId, selectedSize]);
-
-  const selectedVariantId = useMemo(() => {
-    if (!selectedProduct) return null;
-    return getSelectedVariantId(
-      selectedProduct,
-      selectedColorId,
-      isOneSize(selectedProduct) ? null : selectedSize
-    );
-  }, [selectedProduct, selectedColorId, selectedSize]);
-
-  const stockStatus: StockStatus = useMemo(() => {
-    return getStockStatus(currentStock);
-  }, [currentStock]);
 
   const confirmAdd = () => {
     if (!selectedProduct) return;
-    if (isOneSize(selectedProduct)) {
-      if (currentStock <= 0) {
-        notify.warning("Out of Stock", `${selectedProduct.name} is currently out of stock.`);
-        return;
-      }
-      addItem(selectedProduct, null, 1, selectedColorId);
-      notify.success("Added to Bag", `${selectedProduct.name} added to your bag.`);
-      closeQuickAdd();
+    const oneSize = isOneSize(selectedProduct);
+    if (currentStock <= 0 || (!oneSize && !selectedSize)) {
+      notify.warning(
+        "Out of Stock",
+        oneSize
+          ? `${selectedProduct.name} is currently out of stock.`
+          : "Selected size is currently unavailable."
+      );
       return;
     }
-    if (selectedSize && currentStock > 0) {
-      addItem(selectedProduct, selectedSize, 1, selectedColorId);
-      notify.success(
-        "Added to Bag",
-        `${selectedProduct.name} (${selectedSize}) added to your bag.`
-      );
-      closeQuickAdd();
-    } else {
-      notify.warning("Out of Stock", "Selected size is currently unavailable.");
-    }
+
+    const sizeToAdd = oneSize ? null : selectedSize;
+    addItem(selectedProduct, sizeToAdd, 1, selectedColorId);
+    notify.success(
+      "Added to Bag",
+      sizeToAdd
+        ? `${selectedProduct.name} (${sizeToAdd}) added to your bag.`
+        : `${selectedProduct.name} added to your bag.`
+    );
+    closeQuickAdd();
   };
 
   return {
@@ -112,7 +123,8 @@ export function useQuickAddViewModel() {
     currentStock,
     selectedVariantId,
     stockStatus,
-    setSelectedSize,
+    setSelectedSize: (nextSize: ProductSize | null) =>
+      setState((prev) => ({ ...prev, selectedSize: nextSize })),
     handleSelectColor,
     openQuickAdd,
     closeQuickAdd,

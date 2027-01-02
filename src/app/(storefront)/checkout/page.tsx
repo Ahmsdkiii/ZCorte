@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { CheckoutView } from "@/components/organisms/CheckoutView";
 import { buildPageMetadata } from "@/lib/metadata";
 import { generateBreadcrumbSchema } from "@/lib/jsonLd";
 import { buildShippingMethods } from "@/models/domain/storeSettingsRules";
+import { accountService } from "@/server/services/account.service";
 import { storeSettingsService } from "@/server/services/store-settings.service";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +18,15 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function CheckoutPage() {
-  const shippingSettings = await storeSettingsService.getShippingSettings();
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect("/login?callbackUrl=/checkout");
+  }
+
+  const [shippingSettings, prefill] = await Promise.all([
+    storeSettingsService.getShippingSettings(),
+    accountService.getCheckoutPrefill(session.user.id),
+  ]);
   const shippingMethods = buildShippingMethods(shippingSettings);
   const breadcrumbJsonLd = generateBreadcrumbSchema([
     { name: "ZCorté", url: "/" },
@@ -32,7 +43,7 @@ export default async function CheckoutPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <CheckoutView shippingMethods={shippingMethods} />
+      <CheckoutView shippingMethods={shippingMethods} prefill={prefill} />
     </main>
   );
 }

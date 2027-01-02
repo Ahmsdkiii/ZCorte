@@ -1,76 +1,76 @@
 /* ZCorté Editorial SweetAlert2 Theme — aligned with landing page design tokens */
 
-.zcorte-swal-backdrop {
-  background: rgba(10, 11, 11, 0.56) !important;
+.swal2-container.zcorte-swal-backdrop {
+  background: rgba(10, 11, 11, 0.56);
   backdrop-filter: blur(2px);
 }
 
-.zcorte-swal-popup {
-  border-radius: 0 !important;
-  border: 1px solid var(--line) !important;
-  background: var(--surface-raised) !important;
-  color: var(--ink) !important;
-  font-family: var(--font-body) !important;
-  box-shadow: 0 24px 60px rgba(10, 11, 11, 0.16) !important;
-  padding: 1.5rem !important;
+.swal2-container .swal2-popup.zcorte-swal-popup {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font-body);
+  box-shadow: 0 24px 60px rgba(10, 11, 11, 0.16);
+  padding: 1.5rem;
 }
 
-.zcorte-swal-toast {
-  border-radius: 0 !important;
-  border: 1px solid var(--line) !important;
-  border-left-width: 3px !important;
-  background: var(--surface-raised) !important;
-  color: var(--ink) !important;
-  font-family: var(--font-body) !important;
-  box-shadow: 0 14px 36px rgba(10, 11, 11, 0.12) !important;
-  padding: 0.875rem 1rem !important;
+.swal2-container .swal2-popup.swal2-toast.zcorte-swal-toast {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font-body);
+  box-shadow: 0 14px 36px rgba(10, 11, 11, 0.12);
+  padding: 0.875rem 1rem;
 }
 
-.zcorte-swal-toast-success {
-  border-left-color: var(--color-status-success) !important;
+.swal2-container .swal2-popup.swal2-toast.zcorte-swal-toast-success {
+  border-left-color: var(--color-status-success);
 }
 
-.zcorte-swal-toast-error {
-  border-left-color: var(--color-status-error) !important;
+.swal2-container .swal2-popup.swal2-toast.zcorte-swal-toast-error {
+  border-left-color: var(--color-status-error);
 }
 
-.zcorte-swal-toast-warning {
-  border-left-color: var(--color-status-warning) !important;
+.swal2-container .swal2-popup.swal2-toast.zcorte-swal-toast-warning {
+  border-left-color: var(--color-status-warning);
 }
 
-.zcorte-swal-toast-info {
-  border-left-color: var(--ink) !important;
+.swal2-container .swal2-popup.swal2-toast.zcorte-swal-toast-info {
+  border-left-color: var(--ink);
 }
 
-.zcorte-swal-title {
-  font-family: var(--font-display) !important;
-  font-size: 0.875rem !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.1em !important;
-  text-transform: uppercase !important;
-  color: var(--ink) !important;
-  line-height: 1.35 !important;
+.swal2-container .swal2-popup .swal2-title.zcorte-swal-title {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+  line-height: 1.35;
 }
 
-.zcorte-swal-toast .zcorte-swal-title {
-  font-size: 0.72rem !important;
-  letter-spacing: 0.12em !important;
+.swal2-container .swal2-popup.zcorte-swal-toast .swal2-title.zcorte-swal-title {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
 }
 
-.zcorte-swal-html {
-  font-family: var(--font-body) !important;
-  font-size: 0.78rem !important;
-  line-height: 1.55 !important;
-  color: var(--muted) !important;
-  margin-top: 0.4rem !important;
+.swal2-container .swal2-popup .swal2-html-container.zcorte-swal-html {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--muted);
+  margin-top: 0.4rem;
 }
 
-.zcorte-swal-actions {
-  gap: 0.625rem !important;
-  margin-top: 1.35rem !important;
+.swal2-container .swal2-popup .swal2-actions.zcorte-swal-actions {
+  gap: 0.625rem;
+  margin-top: 1.35rem;
 }
 
-.zcorte-swal-btn-confirm {
+.swal2-container .swal2-actions .zcorte-swal-btn-confirm {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,23 +91,23 @@
     border-color 180ms ease;
 }
 
-.zcorte-swal-btn-confirm:hover {
+.swal2-container .swal2-actions .zcorte-swal-btn-confirm:hover {
   background: var(--button-hover);
   border-color: var(--button-hover);
 }
 
-.zcorte-swal-btn-destructive {
+.swal2-container .swal2-actions .zcorte-swal-btn-destructive {
   border-color: var(--color-status-error);
   background: var(--color-status-error);
   color: #f7f7f4;
 }
 
-.zcorte-swal-btn-destructive:hover {
+.swal2-container .swal2-actions .zcorte-swal-btn-destructive:hover {
   background: #7f1d1d;
   border-color: #7f1d1d;
 }
 
-.zcorte-swal-btn-cancel {
+.swal2-container .swal2-actions .zcorte-swal-btn-cancel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -128,35 +128,35 @@
     background-color 180ms ease;
 }
 
-.zcorte-swal-btn-cancel:hover {
+.swal2-container .swal2-actions .zcorte-swal-btn-cancel:hover {
   border-color: var(--ink);
   background: var(--surface);
 }
 
-.zcorte-swal-btn-confirm:focus-visible,
-.zcorte-swal-btn-cancel:focus-visible {
+.swal2-container .swal2-actions .zcorte-swal-btn-confirm:focus-visible,
+.swal2-container .swal2-actions .zcorte-swal-btn-cancel:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
-.zcorte-swal-progress {
-  background: var(--ink) !important;
+.swal2-container .swal2-popup .swal2-timer-progress-bar.zcorte-swal-progress {
+  background: var(--ink);
   opacity: 0.28;
 }
 
-.zcorte-swal-close {
-  color: var(--muted) !important;
-  font-size: 1.15rem !important;
+.swal2-container .swal2-popup .swal2-close.zcorte-swal-close {
+  color: var(--muted);
+  font-size: 1.15rem;
 }
 
-.zcorte-swal-close:hover {
-  color: var(--ink) !important;
+.swal2-container .swal2-popup .swal2-close.zcorte-swal-close:hover {
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zcorte-swal-popup,
-  .zcorte-swal-toast {
-    animation: none !important;
-    transition: none !important;
+  .swal2-container .swal2-popup.zcorte-swal-popup,
+  .swal2-container .swal2-popup.zcorte-swal-toast {
+    animation: none;
+    transition: none;
   }
 }

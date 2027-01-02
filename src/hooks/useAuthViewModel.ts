@@ -1,10 +1,29 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginAction, registerAction } from "@/actions/auth.actions";
+import { mergeGuestCart } from "@/actions/cart.actions";
 import { type AuthPortal, sanitizeAuthCallbackUrl } from "@/models/domain/authPortalRules";
+import { extractGuestCartMergeItems } from "@/models/domain/cartSyncRules";
 import { notify } from "@/lib/notify";
+
+const GUEST_CART_STORAGE_KEY = "zcorte_cart_v1";
+
+async function syncGuestBagToServer(): Promise<number> {
+  try {
+    const saved = window.localStorage.getItem(GUEST_CART_STORAGE_KEY);
+    if (!saved) return 0;
+    const parsed: unknown = JSON.parse(saved);
+    const items = extractGuestCartMergeItems(parsed);
+    if (items.length === 0) return 0;
+
+    const merged = await mergeGuestCart({ items });
+    return merged.ok ? merged.data.skipped.length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 interface AuthFormState {
   name: string;
@@ -65,87 +84,104 @@ async function submitAuthRequest(
   };
 }
 
-export function useAuthViewModel(mode: "login" | "register", portal: AuthPortal = "customer") {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const callbackUrl = sanitizeAuthCallbackUrl(searchParams.get("callbackUrl"), portal);
+interface AuthViewState {
+  form: AuthFormState;
+  showPassword: boolean;
+  isSubmitting: boolean;
+  errorMessage: string | null;
+  fieldErrors: Record<string, string>;
+}
 
-  const [form, setForm] = useState<AuthFormState>({
+const INITIAL_AUTH_VIEW_STATE: AuthViewState = {
+  form: {
     name: "",
     email: "",
     phone: "",
     password: "",
     confirmPassword: "",
-  });
+  },
+  showPassword: false,
+  isSubmitting: false,
+  errorMessage: null,
+  fieldErrors: {},
+};
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+export function useAuthViewModel(mode: "login" | "register", portal: AuthPortal = "customer") {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = sanitizeAuthCallbackUrl(searchParams.get("callbackUrl"), portal);
 
-  const updateField = useCallback((field: string, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    setFieldErrors((prev) => ({ ...prev, [field]: "" }));
-    setErrorMessage(null);
-  }, []);
+  const [state, setState] = useState<AuthViewState>(INITIAL_AUTH_VIEW_STATE);
 
-  const toggleShowPassword = useCallback(() => {
-    setShowPassword((prev) => !prev);
-  }, []);
+  function updateField(field: string, value: string) {
+    setState((prev) => ({
+      ...prev,
+      form: { ...prev.form, [field]: value },
+      fieldErrors: { ...prev.fieldErrors, [field]: "" },
+      errorMessage: null,
+    }));
+  }
 
-  const fillDemoAccount = useCallback((role: "owner" | "customer") => {
-    if (role === "customer") {
-      setForm((prev) => ({
-        ...prev,
-        email: "customer@zcorte.local",
-        password: "CustomerDemoPassword123!",
-      }));
-    } else {
-      setForm((prev) => ({
-        ...prev,
-        email: "owner@zcorte.local",
-        password: "OwnerDemoPassword123!",
-      }));
-    }
-    setFieldErrors({});
-    setErrorMessage(null);
-  }, []);
+  function toggleShowPassword() {
+    setState((prev) => ({ ...prev, showPassword: !prev.showPassword }));
+  }
 
-  const handleSubmit = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      setIsSubmitting(true);
-      setErrorMessage(null);
-      setFieldErrors({});
+  function fillDemoAccount(role: "owner" | "customer") {
+    const credentials =
+      role === "customer"
+        ? { email: "customer@zcorte.local", password: "CustomerDemoPassword123!" }
+        : { email: "owner@zcorte.local", password: "OwnerDemoPassword123!" };
 
-      try {
-        const outcome = await submitAuthRequest(mode, portal, form, callbackUrl);
-        if (!outcome.ok) {
-          setErrorMessage(outcome.message);
-          notify.error(outcome.title, outcome.message);
-          if (outcome.fieldErrors) setFieldErrors(outcome.fieldErrors);
-          return;
-        }
-        notify.success(outcome.title, outcome.message);
-        router.push(outcome.destination);
-        router.refresh();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
-        setErrorMessage(msg);
-        notify.error("Unexpected Error", msg);
-      } finally {
-        setIsSubmitting(false);
+    setState((prev) => ({
+      ...prev,
+      form: { ...prev.form, ...credentials },
+      fieldErrors: {},
+      errorMessage: null,
+    }));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setState((prev) => ({ ...prev, isSubmitting: true, errorMessage: null, fieldErrors: {} }));
+
+    try {
+      const outcome = await submitAuthRequest(mode, portal, state.form, callbackUrl);
+      if (!outcome.ok) {
+        setState((prev) => ({
+          ...prev,
+          errorMessage: outcome.message,
+          fieldErrors: outcome.fieldErrors ?? {},
+        }));
+        notify.error(outcome.title, outcome.message);
+        return;
       }
-    },
-    [mode, portal, form, callbackUrl, router]
-  );
+      if (mode === "register" || portal === "customer") {
+        const skippedCount = await syncGuestBagToServer();
+        if (skippedCount > 0) {
+          notify.info(
+            "Bag Synchronized",
+            `${skippedCount} bag item(s) could not be merged because stock or availability changed.`
+          );
+        }
+      }
+      notify.success(outcome.title, outcome.message);
+      router.push(outcome.destination);
+      router.refresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
+      setState((prev) => ({ ...prev, errorMessage: msg }));
+      notify.error("Unexpected Error", msg);
+    } finally {
+      setState((prev) => ({ ...prev, isSubmitting: false }));
+    }
+  }
 
   return {
-    form,
-    showPassword,
-    isSubmitting,
-    errorMessage,
-    fieldErrors,
+    form: state.form,
+    showPassword: state.showPassword,
+    isSubmitting: state.isSubmitting,
+    errorMessage: state.errorMessage,
+    fieldErrors: state.fieldErrors,
     callbackUrl,
     updateField,
     toggleShowPassword,

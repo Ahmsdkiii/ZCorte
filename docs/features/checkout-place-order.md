@@ -16,7 +16,7 @@
 
 Task ini menyediakan backend untuk mengubah cart database menjadi order yang dapat dilacak, mereservasi stok secara atomik, dan menangani pembatalan pelanggan serta expiry pembayaran. Hasil yang diharapkan adalah satu order konsisten dengan snapshot harga/alamat, payment pending, histori status, dan ledger stok; submit berulang tidak membuat order atau reservasi ganda.
 
-Checkout UI kini mengirim variant ID dan quantity bag ke `placeOrderAction`; service menyelaraskannya dengan cart database di transaksi yang sama sebelum menghitung harga dari PostgreSQL dan membuat order. Setelah berhasil, pelanggan diarahkan ke detail order untuk melanjutkan pembayaran. Dokumen tetap `IN_PROGRESS` karena Visitor belum diarahkan ke login.
+Checkout UI kini mengarahkan Visitor tanpa sesi ke `/login?callbackUrl=/checkout`, memuat alamat tersimpan untuk 1-click prefill, menampilkan dialog konfirmasi Review Alamat sebelum submit, serta mengirim variant ID dan quantity bag ke `placeOrderAction`; service menyelaraskannya dengan cart database di transaksi yang sama sebelum menghitung harga dari PostgreSQL dan membuat order. Setelah berhasil, pelanggan diarahkan ke detail order untuk melanjutkan pembayaran.
 
 Form modular alamat, pengiriman, dan pembayaran tetap dipakai. Konfirmasi berbasis snapshot lokal yang menampilkan status pembayaran palsu telah dihapus dari alur; checkout sekarang menggunakan hasil action server dan membuka detail order.
 
@@ -54,7 +54,7 @@ Form modular alamat, pengiriman, dan pembayaran tetap dipakai. Konfirmasi berbas
 - [x] Given request dikirim ulang dengan idempotency key yang sama, when order telah dibuat, then order yang sama dikembalikan tanpa reservasi kedua.
 - [x] Given stok kurang atau pelanggan telah mencapai tiga order pending, when order dibuat, then transaksi ditolak tanpa perubahan parsial.
 - [x] Given order masih `PENDING_PAYMENT`, when pelanggan membatalkannya atau expiry berjalan, then status/payment/history dan ledger stok diperbarui konsisten.
-- [ ] Visitor diarahkan ke login; belum diimplementasikan.
+- [x] Visitor diarahkan ke `/login?callbackUrl=/checkout` sebelum mengisi checkout, dan bag Visitor digabung saat login/register (`mergeGuestCart`).
 - [x] Checkout Customer mengirim variant ID/quantity, menampilkan error action, dan membuka detail order setelah order berhasil dibuat.
 
 ## 4. Alur Pengguna

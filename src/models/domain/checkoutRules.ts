@@ -3,8 +3,10 @@ import type { CartItem } from "@/models/types/cart";
 import type {
   CheckoutFormData,
   CheckoutFormErrors,
+  CheckoutPrefillDTO,
   PaymentMethodId,
   PaymentMethodOption,
+  SavedCheckoutAddress,
   ShippingMethodId,
 } from "@/models/types/checkout";
 
@@ -41,6 +43,43 @@ export const INITIAL_CHECKOUT_FORM: CheckoutFormData = {
   postalCode: "",
   notes: "",
 };
+
+function splitFullName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0] ?? "", lastName: "-" };
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
+export function applySavedAddressToForm(
+  prev: CheckoutFormData,
+  address: SavedCheckoutAddress
+): CheckoutFormData {
+  const { firstName, lastName } = splitFullName(address.recipientName);
+  return {
+    ...prev,
+    firstName,
+    lastName,
+    phone: address.phone,
+    address: address.street,
+    apartment: address.apartment ?? "",
+    city: address.city,
+    province: address.province,
+    postalCode: address.postalCode,
+  };
+}
+
+export function buildInitialCheckoutForm(prefill?: CheckoutPrefillDTO): CheckoutFormData {
+  if (!prefill) return INITIAL_CHECKOUT_FORM;
+  const base: CheckoutFormData = {
+    ...INITIAL_CHECKOUT_FORM,
+    email: prefill.email,
+    phone: prefill.phone,
+    ...splitFullName(prefill.name),
+  };
+  const defaultAddress = prefill.addresses.find((a) => a.isDefault) ?? prefill.addresses[0];
+  return defaultAddress ? applySavedAddressToForm(base, defaultAddress) : base;
+}
 
 const PAYMENT_METHOD_CODE: Record<PaymentMethodId, "VA" | "QRIS" | "CARD"> = {
   virtual_account: "VA",
@@ -119,4 +158,23 @@ export function buildPlaceOrderPayload(
     cartItems: cartItems.filter((item) => item !== null),
     idempotencyKey,
   };
+}
+
+export function formatDeliveryConfirmationText(
+  form: CheckoutFormData,
+  shippingLabel: string,
+  formattedTotal: string
+): string {
+  const recipient = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
+  const addressLine = [
+    form.address.trim(),
+    form.apartment.trim(),
+    form.city.trim(),
+    form.province.trim(),
+    form.postalCode.trim(),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return `${recipient} (${form.phone.trim()}) · ${addressLine} · ${shippingLabel} · Total ${formattedTotal}`;
 }

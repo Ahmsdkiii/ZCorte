@@ -224,4 +224,20 @@ export const productRepository = {
       maxPrice: priceAgg._max.price,
     };
   },
+
+  async findActiveCollectionBySlug(slug: string, client: DbClient = prisma) {
+    return client.collection.findFirst({
+      where: { slug, isActive: true },
+      select: {
+        slug: true,
+        name: true,
+        tagline: true,
+        focus: true,
+        description: true,
+        accentColor: true,
+        heroImage: true,
+        keywords: true,
+      },
+    });
+  },
 };

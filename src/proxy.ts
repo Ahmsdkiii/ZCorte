@@ -27,24 +27,6 @@ export default auth((request) => {
     return NextResponse.next();
   }
 
-  if (pathname === "/admin/login") {
-    if (session?.user?.role === "OWNER") {
-      const target = sanitizeAuthCallbackUrl(rawCallbackUrl, "admin");
-      return NextResponse.redirect(new URL(target, nextUrl));
-    }
-    return NextResponse.next();
-  }
-
-  if (pathname === "/login" || pathname === "/register") {
-    if (session?.user?.role === "CUSTOMER") {
-      const target = rawCallbackUrl
-        ? sanitizeAuthCallbackUrl(rawCallbackUrl, "customer")
-        : "/account";
-      return NextResponse.redirect(new URL(target, nextUrl));
-    }
-    return NextResponse.next();
-  }
-
   if (!session?.user) {
     const loginPath = isAdminPath(pathname) ? "/admin/login" : "/login";
     const loginUrl = new URL(loginPath, nextUrl);

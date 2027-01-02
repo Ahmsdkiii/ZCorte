@@ -27,4 +27,14 @@ export const auditRepository = {
       select: { id: true },
     });
   },
+
+  listRecent(limit = 100, db: AuditDbClient = prisma) {
+    return db.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      include: {
+        actor: { select: { name: true, email: true } },
+      },
+    });
+  },
 };

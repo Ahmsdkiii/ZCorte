@@ -1,12 +1,12 @@
 import "server-only";
 
-import { NotificationStatus, NotificationType, OrderStatus, Role } from "@prisma/client";
+import { NotificationType } from "@prisma/client";
 import type {
   TelegramNotificationDTO,
   TelegramNotificationStatus,
   TelegramNotificationType,
 } from "@/models/types/telegram";
-import { prisma } from "@/server/db/prisma";
+import { telegramRepository } from "@/server/repositories/telegram.repository";
 import { inventoryService } from "@/server/services/inventory.service";
 
 function extractNotificationText(raw: unknown): { title: string; body: string } {
@@ -24,10 +24,7 @@ export const telegramNotificationService = {
     expectedAmount: number;
     receivedAmount: number;
   }): Promise<void> {
-    const owners = await prisma.user.findMany({
-      where: { role: Role.OWNER },
-      select: { id: true },
-    });
+    const owners = await telegramRepository.findOwnerIds();
     const now = new Date();
     const isPaid = input.type === NotificationType.ORDER_PAID;
 
@@ -36,33 +33,23 @@ export const telegramNotificationService = {
         ? `ORDER_PAID:${input.orderNumber}`
         : `PAYMENT_NEEDS_ATTENTION:${input.paymentId}`;
       const amountDetails = `Expected Rp${input.expectedAmount.toLocaleString("id-ID")}, received Rp${input.receivedAmount.toLocaleString("id-ID")}.`;
-      await prisma.notificationLog.upsert({
-        where: { recipientKey_dedupeKey: { recipientKey: `owner:${owner.id}`, dedupeKey } },
-        update: {},
-        create: {
-          recipientKey: `owner:${owner.id}`,
-          type: input.type,
-          dedupeKey,
-          status: NotificationStatus.SENT,
-          sentAt: now,
-          attemptCount: 1,
-          payload: {
-            title: isPaid ? `Order Verified: #${input.orderNumber}` : "Payment Needs Attention",
-            body: isPaid
-              ? `Order #${input.orderNumber} payment is confirmed. ${amountDetails}`
-              : `Payment for order #${input.orderNumber} does not match the order total. ${amountDetails}`,
-          },
+      await telegramRepository.upsertNotificationLog({
+        recipientKey: `owner:${owner.id}`,
+        type: input.type,
+        dedupeKey,
+        sentAt: now,
+        payload: {
+          title: isPaid ? `Order Verified: #${input.orderNumber}` : "Payment Needs Attention",
+          body: isPaid
+            ? `Order #${input.orderNumber} payment is confirmed. ${amountDetails}`
+            : `Payment for order #${input.orderNumber} does not match the order total. ${amountDetails}`,
         },
       });
     }
   },
 
   async listNotifications(ownerUserId: string): Promise<TelegramNotificationDTO[]> {
-    const rows = await prisma.notificationLog.findMany({
-      where: { recipientKey: `owner:${ownerUserId}` },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-    });
+    const rows = await telegramRepository.findNotificationsByRecipient(`owner:${ownerUserId}`, 30);
 
     return rows.map((row) => {
       const { title, body } = extractNotificationText(row.payload);
@@ -86,34 +73,24 @@ export const telegramNotificationService = {
 
     const [lowVariants, paidOrders] = await Promise.all([
       inventoryService.listLow({ activeOnly: true, limit: 10 }),
-      prisma.order.findMany({
-        where: { status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED] } },
-        orderBy: { createdAt: "desc" },
-        take: 5,
-      }),
+      telegramRepository.findRecentPaidOrShippedOrders(5),
     ]);
 
     for (const variant of lowVariants) {
       const type = variant.stock === 0 ? NotificationType.OUT_OF_STOCK : NotificationType.LOW_STOCK;
       const dedupeKey = `${type}:${variant.id}:${variant.stock}`;
       const sizeLabel = variant.size ? `Size ${variant.size}` : "One Size";
-      await prisma.notificationLog.upsert({
-        where: { recipientKey_dedupeKey: { recipientKey, dedupeKey } },
-        update: {},
-        create: {
-          recipientKey,
-          type,
-          dedupeKey,
-          status: NotificationStatus.SENT,
-          sentAt: now,
-          attemptCount: 1,
-          payload: {
-            title:
-              variant.stock === 0
-                ? `Out of Stock: ${variant.productName}`
-                : `Low Stock Alert: ${variant.productName}`,
-            body: `${variant.productName} (${variant.colorName}, ${sizeLabel}) has ${variant.stock} unit(s) remaining.`,
-          },
+      await telegramRepository.upsertNotificationLog({
+        recipientKey,
+        type,
+        dedupeKey,
+        sentAt: now,
+        payload: {
+          title:
+            variant.stock === 0
+              ? `Out of Stock: ${variant.productName}`
+              : `Low Stock Alert: ${variant.productName}`,
+          body: `${variant.productName} (${variant.colorName}, ${sizeLabel}) has ${variant.stock} unit(s) remaining.`,
         },
       });
       syncedCount += 1;
@@ -121,20 +98,14 @@ export const telegramNotificationService = {
 
     for (const order of paidOrders) {
       const dedupeKey = `ORDER_PAID:${order.orderNumber}`;
-      await prisma.notificationLog.upsert({
-        where: { recipientKey_dedupeKey: { recipientKey, dedupeKey } },
-        update: {},
-        create: {
-          recipientKey,
-          type: NotificationType.ORDER_PAID,
-          dedupeKey,
-          status: NotificationStatus.SENT,
-          sentAt: now,
-          attemptCount: 1,
-          payload: {
-            title: `Order Verified: #${order.orderNumber}`,
-            body: `Order #${order.orderNumber} (${order.status.replace("_", " ")}) totaling Rp${order.total.toLocaleString("id-ID")} is confirmed in the ledger.`,
-          },
+      await telegramRepository.upsertNotificationLog({
+        recipientKey,
+        type: NotificationType.ORDER_PAID,
+        dedupeKey,
+        sentAt: now,
+        payload: {
+          title: `Order Verified: #${order.orderNumber}`,
+          body: `Order #${order.orderNumber} (${order.status.replace("_", " ")}) totaling Rp${order.total.toLocaleString("id-ID")} is confirmed in the ledger.`,
         },
       });
       syncedCount += 1;

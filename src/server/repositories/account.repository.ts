@@ -47,7 +47,7 @@ export const accountRepository = {
     return db.user.update({ where: { id: userId }, data });
   },
 
-  findOrders(userId: string, skip: number, take: number, db: AccountDbClient) {
+  findOrders(userId: string, skip: number, take: number, db: AccountDbClient = prisma) {
     return db.order.findMany({
       where: { userId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -57,7 +57,7 @@ export const accountRepository = {
     });
   },
 
-  countOrders(userId: string, db: AccountDbClient) {
+  countOrders(userId: string, db: AccountDbClient = prisma) {
     return db.order.count({ where: { userId } });
   },
 };

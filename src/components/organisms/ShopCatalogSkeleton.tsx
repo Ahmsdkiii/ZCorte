@@ -9,8 +9,8 @@ export function ShopProductGridSkeleton({ count = SKELETON_CARD_COUNT }: { count
       aria-label="Loading products"
       className="grid grid-cols-2 gap-x-3 gap-y-8 max-[359px]:grid-cols-1 md:grid-cols-3 md:gap-x-6 md:gap-y-[50px]"
     >
-      {Array.from({ length: count }, (_, idx) => (
-        <div key={idx} className="min-w-0 animate-pulse">
+      {Array.from({ length: count }, (_, slot) => (
+        <div key={`catalog-skeleton-${slot}`} className="min-w-0 animate-pulse">
           <div className="aspect-[4/5] border border-line/70 bg-surface-raised" />
           <div className="mt-3 border-t border-line pt-3.5">
             <div className="mb-3 flex items-baseline justify-between gap-3">

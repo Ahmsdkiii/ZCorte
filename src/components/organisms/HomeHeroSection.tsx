@@ -20,8 +20,7 @@ export function HomeHeroSection() {
           fill
           priority
           sizes="(max-width: 767px) 180vh, 100vw"
-          style={{ objectPosition: "80% center" }}
-          className="object-cover"
+          className="object-cover object-[80%_center]"
         />
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(9,10,12,0.48)_0%,rgba(9,10,12,0.32)_45%,rgba(9,10,12,0.88)_100%),linear-gradient(90deg,rgba(9,10,12,0.84)_0%,rgba(9,10,12,0.46)_52%,rgba(9,10,12,0.1)_100%)]" />

@@ -2,12 +2,14 @@ import "server-only";
 
 import { PRICE_RANGE_PRESETS } from "@/models/domain/productRules";
 import { mapDbProductToDomain, normalizeColorId } from "@/models/mappers/product.mapper";
+import type { CollectionMeta } from "@/models/types/collection";
 import {
   ALL_SIZES,
   type CatalogColorOption,
   type CatalogFilterOptions,
   type Product,
   type ProductCatalogResult,
+  type ProductCollection,
   type ProductSize,
 } from "@/models/types/product";
 import type { ProductSearchResultDTO } from "@/models/types/search";
@@ -196,6 +198,24 @@ export const productService = {
       colors: deduplicateColorOptions(raw.colors),
       minPrice: raw.minPrice,
       maxPrice: raw.maxPrice,
+    };
+  },
+
+  async getCollectionBySlug(slug: ProductCollection): Promise<CollectionMeta | null> {
+    const row = await productRepository.findActiveCollectionBySlug(slug);
+    if (!row) return null;
+    const keywords = Array.isArray(row.keywords)
+      ? row.keywords.filter((item): item is string => typeof item === "string")
+      : [];
+    return {
+      id: slug,
+      name: row.name,
+      tagline: row.tagline,
+      focus: row.focus,
+      description: row.description,
+      accentColor: row.accentColor,
+      heroImage: row.heroImage,
+      keywords,
     };
   },
 };
